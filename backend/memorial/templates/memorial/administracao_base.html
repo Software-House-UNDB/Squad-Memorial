@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% estatico 'memorial/administracao.css' %}">
   <script src="{% estatico 'memorial/administracao.js' %}" defer></script>
 </head>
-<body data-pendencias-url="{% url 'administracao_pendencias' %}" data-pendentes="{{ pendentes.total }}" data-aprovacoes-url="{% url 'administracao' %}">
+<body data-pendencias-url="{% url 'administracao_pendencias' %}" data-pendentes="{{ pendentes.total }}" data-aprovacoes-url="{% url 'administracao_aprovacoes' %}">
 {% include "memorial/_icones.html" %}
 
 <header class="topo">
@@ -22,13 +22,18 @@
 
 <div class="aviso-novo" id="aviso-novo" role="status" hidden>
   <span id="aviso-novo-texto"></span>
-  <a href="{% url 'administracao' %}">Ver agora</a>
+  <a href="{% url 'administracao_aprovacoes' %}">Ver agora</a>
 </div>
 
 <div class="layout">
   <nav class="lateral" aria-label="Telas do painel">
+    {% if pode_inicio %}
+      <a class="lateral__item" href="{% url 'administracao' %}"{% if tela == 'inicio' %} aria-current="page"{% endif %}>
+        <svg width="20" height="20" aria-hidden="true"><use href="#i-chart"/></svg>Início
+      </a>
+    {% endif %}
     {% if pode_aprovar %}
-      <a class="lateral__item" href="{% url 'administracao' %}"{% if tela == 'aprovacoes' %} aria-current="page"{% endif %}>
+      <a class="lateral__item" href="{% url 'administracao_aprovacoes' %}"{% if tela == 'aprovacoes' %} aria-current="page"{% endif %}>
         <svg width="20" height="20" aria-hidden="true"><use href="#i-check"/></svg>Aprovações<span class="selo" id="selo-pendentes"{% if not pendentes.total %} hidden{% endif %}>{{ pendentes.total }}</span>
       </a>
     {% endif %}

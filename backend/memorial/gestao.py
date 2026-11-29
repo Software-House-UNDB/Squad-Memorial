@@ -15,10 +15,11 @@ from django.forms.models import inlineformset_factory, modelform_factory
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .administracao import contexto_base
+from .administracao import contexto_base, lembrar_filtros
 from .models import ConfiguracaoMemorial
 from .secoes import POR_SLUG
 
@@ -55,9 +56,21 @@ def _exibir(nome, obj, dono):
         return "—", None
     if isinstance(valor, bool):
         return ("Sim" if valor else "Não"), valor
+    if isinstance(campo, models.DateTimeField) and valor:
+        return timezone.localtime(valor).strftime("%d/%m/%Y %H:%M"), None  # curto, cabe numa linha da tabela
     if campo is not None:
         return display_for_field(valor, campo, "—"), None
     return ("—" if valor is None else valor), None
+
+
+def _celula(nome, obj, dono, rotulo):
+    valor, booleano = _exibir(nome, obj, dono)
+    celula = {"rotulo": rotulo, "valor": valor, "booleano": booleano}
+    campo = next((f for f in obj._meta.fields if f.name == nome), None)
+    if campo is not None and campo.choices and booleano is None:
+        # "Aprovado (aparece na Sala 06)" vira o selo "Aprovado"; o texto inteiro fica na dica
+        celula.update(selo=str(getattr(obj, nome)), titulo=str(valor), valor=str(valor).split(" (")[0])
+    return celula
 
 
 # ---------------------------------------------------------------- formulários
@@ -177,8 +190,7 @@ def _linhas(objetos, ma, secao, colunas, request):
         for nome, rotulo in colunas:
             if nome in no_titulo:
                 continue
-            valor, booleano = _exibir(nome, obj, ma)
-            celulas.append({"rotulo": rotulo, "valor": valor, "booleano": booleano})
+            celulas.append(_celula(nome, obj, ma, rotulo))
         linhas.append({
             "obj": obj, "titulo": str(obj), "url": reverse("gestao_editar", args=[secao.slug, obj.pk]), "celulas": celulas,
             "imagem": imagem.url if imagem else "", "icone": getattr(obj, "icone", "") or secao.icone,
@@ -216,6 +228,8 @@ def lista(request, secao):
             messages.warning(request, "Selecione ao menos um item.")
         return redirect(request.get_full_path())
 
+    if volta := lembrar_filtros(request, f"gerir:{secao.slug}"):
+        return volta
     filtros, aplicar = _filtros(ma, request)
     qs = ma.get_queryset(request).filter(**aplicar)
     busca = request.GET.get("q", "").strip()
@@ -235,6 +249,7 @@ def lista(request, secao):
         "busca": busca,
         "tem_busca": bool(ma.get_search_fields(request)),
         "tem_filtro": bool(busca or aplicar),
+        "filtros_ativos": len(aplicar) + bool(busca),
         "acoes": [(nome, descricao) for nome, (_, _, descricao) in acoes.items()],
         "pode_adicionar": ma.has_add_permission(request),
         "pode_apagar": pode_apagar,

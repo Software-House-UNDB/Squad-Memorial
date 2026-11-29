@@ -245,7 +245,7 @@ def checkin(request):
             confirmacao.confirmar_codigo(dados["email"], dados["codigo"], dados["ano"])
         else:
             confirmacao.conferir_regras(dados["email"], dados["ano"])
-        registrar_checkin(dados, imagens, config, request.build_absolute_uri(reverse("administracao")))
+        registrar_checkin(dados, imagens, config, request.build_absolute_uri(reverse("administracao_aprovacoes")))
     except confirmacao.Recusado as r:
         return Response({"erros": {r.campo: r.mensagem}}, status=r.status)
     except JaCadastrado:

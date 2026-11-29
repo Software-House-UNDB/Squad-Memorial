@@ -41,7 +41,7 @@ Ao subir, o backend já grava os textos das 6 salas (apresentação e linha do t
 - Totens: `http://<servidor>:8080/sala/1` … `/sala/6` (o antigo `?sala=N` continua valendo)
 - Check-in: `http://<servidor>:8080/check-in/` (é o endereço do QR Code; `/checkin` redireciona)
 - Admin: `http://<servidor>:8080/admin` (usuário do `.env`)
-- Painel da administração: `http://<servidor>:8080/administracao/` (aprovações e entradas e saídas, ver abaixo)
+- Painel da administração: `http://<servidor>:8080/administracao/` (números, aprovações e entradas e saídas, ver abaixo)
 
 ### Configurar cada totem
 
@@ -134,7 +134,7 @@ nem ex-alunos.
 | **Vídeos** | arquivo, capa (automática se vazia), tipo, **destaque** (um por sala), legenda WebVTT opcional |
 | **Ex-alunos** | filtros por status e ano; ações **Aprovar** e **Ocultar**; o e-mail só aparece aqui |
 | **Fotos de ex-alunos** | chegam pelo check-in como *pendentes*; aprove ou recuse em lote |
-| **Entradas e saídas** | o registro do sistema, só leitura; aprovações e o registro completo ficam em `/administracao/` |
+| **Entradas e saídas** | o registro do sistema, só leitura; aprovações e o registro completo ficam em `/administracao/aprovacoes/` e `/administracao/registro/` |
 | **Configuração do memorial** | tempos dos totens, som dos vídeos, aprovação de perfis, termo de consentimento, QR Code |
 
 No upload, como antes: fotos viram duas versões JPEG (`exibicao` 2560 px e `miniatura` 480 px, EXIF
@@ -146,6 +146,19 @@ apagar um registro apaga os arquivos do disco.
 **Onde acessar:** `http://<servidor>:8080/administracao/`, com o mesmo login do `/admin` (a página inicial do `/admin` também
 tem um botão para ele). Em desenvolvimento sem Docker: `http://localhost:8080/administracao/`.
 
+### Início (`/administracao/`)
+
+O Memorial em números, num período escolhido (hoje, 7, 30 ou 90 dias, 12 meses, desde o início, ou de uma data a outra):
+pessoas que fizeram check-in (cada e-mail conta uma vez), check-ins (até 3 por pessoa), fotos enviadas (aprovadas,
+pendentes, recusadas) e quem completou um cadastro da ata, cada um comparado com o período anterior de mesmo tamanho;
+check-ins por dia, semana ou mês, por década em que estudaram, horário de mais movimento e os últimos check-ins. Embaixo,
+os totais desde o início (Sala 06, check-ins, vindos da ata, ocultos). Os números saem de `backend/memorial/indicadores.py`.
+Quem só cuida do conteúdo das salas cai direto nos cadastros.
+
+**Filtros:** em todas as telas, mudar um seletor ou uma data já filtra, e a busca filtra enquanto se digita, sem recarregar
+a página. Cada tela lembra os últimos filtros de quem está usando (na sessão): voltar pelo menu, salvar ou apagar um
+cadastro mantém a lista como estava. "Limpar filtros" esquece.
+
 ### Cadastros (`/administracao/gerir/`)
 
 Tudo que se edita no `/admin` também se edita aqui, pela barra lateral: salas, apresentações, décadas, fotos, vídeos, ex-alunos,
@@ -156,7 +169,7 @@ As telas leem as definições de `backend/memorial/admin.py`: um campo novo lá 
 `backend/memorial/secoes.py` (um teste avisa se faltar). A única diferença: alterar `publicado` ou `status` direto na lista não existe aqui; use as ações em lote
 ou a página do item.
 
-### Aprovações (`/administracao/`)
+### Aprovações (`/administracao/aprovacoes/`)
 
 Toda foto enviada no check-in entra como *pendente* e só aparece nos totens depois de aprovada. Aqui a equipe vê as fotos e os
 cadastros pendentes, marca os que quiser (ou **Selecionar todas**) e aprova, recusa ou oculta de uma vez. **Ampliar** mostra a foto
