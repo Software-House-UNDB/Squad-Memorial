@@ -11,9 +11,10 @@ admin.site.index_title = "Salas, ex-alunos e configuração dos totens"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("administracao/", administracao.aprovacoes, name="administracao"),
-    path("administracao/fotos/", administracao.decidir_fotos, name="administracao_fotos"),
-    path("administracao/cadastros/", administracao.decidir_cadastros, name="administracao_cadastros"),
+    path("administracao/", administracao.inicio, name="administracao"),
+    path("administracao/aprovacoes/", administracao.aprovacoes, name="administracao_aprovacoes"),
+    path("administracao/aprovacoes/fotos/", administracao.decidir_fotos, name="administracao_fotos"),
+    path("administracao/aprovacoes/cadastros/", administracao.decidir_cadastros, name="administracao_cadastros"),
     path("administracao/email-teste/", administracao.email_teste, name="administracao_email_teste"),
     path("administracao/pendencias.json", administracao.pendencias, name="administracao_pendencias"),
     path("administracao/sessao/", administracao.sessao, name="administracao_sessao"),

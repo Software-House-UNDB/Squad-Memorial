@@ -843,7 +843,7 @@ class RegistroTests(Base):
 
 @override_settings(MEDIA_ROOT=MEDIA, CACHES=CACHE, REST_FRAMEWORK=limites("1000/min"))
 class AprovacaoTests(Base):
-    URL = "/administracao/"
+    URL = "/administracao/aprovacoes/"
 
     def setUp(self):
         super().setUp()
@@ -929,12 +929,12 @@ class AprovacaoTests(Base):
         so_registro = User.objects.create_user("leitor", password="senha-longa-1", is_staff=True)
         so_registro.user_permissions.add(Permission.objects.get(codename="view_registro"))
         self.client.force_login(so_registro)
-        self.assertRedirects(self.client.get(self.URL), "/administracao/registro/")
+        self.assertRedirects(self.client.get(self.URL), "/administracao/")
         self.assertEqual(self.client.post(self.URL + "fotos/", {"acao": "aprovar"}).status_code, 403)
         self.checkin_foto(2)
-        self.assertEqual(self.client.get(self.URL + "pendencias.json").json()["total"], 0)  # não pode aprovar
+        self.assertEqual(self.client.get("/administracao/pendencias.json").json()["total"], 0)  # não pode aprovar
         self.client.force_login(self.adm)
-        self.assertEqual(self.client.get(self.URL + "pendencias.json").json(), {"fotos": 2, "cadastros": 0, "total": 2})
+        self.assertEqual(self.client.get("/administracao/pendencias.json").json(), {"fotos": 2, "cadastros": 0, "total": 2})
 
     def test_nome_do_visitante_e_escapado(self):
         self.checkin_foto()
@@ -1358,7 +1358,7 @@ class RedesTests(Base):
         ConfiguracaoMemorial.objects.update(aprovar_perfis=True)
         self.checkin(facebook="tiktok/maria.s")
         self.client.force_login(User.objects.create_superuser("chefe", password="senha-longa-1"))
-        pagina = self.client.get("/administracao/")
+        pagina = self.client.get("/administracao/aprovacoes/")
         self.assertContains(pagina, "TikTok: tiktok.com/@maria.s")
         self.assertNotContains(pagina, "Facebook: tiktok")
 
@@ -1421,7 +1421,7 @@ class EmailTesteTests(Base):
     @override_settings(EMAIL_HOST="smtp.escola.test")
     def test_envia_para_quem_clicou_e_registra(self):
         self.client.force_login(self.chefe)
-        self.assertContains(self.client.get("/administracao/"), "Enviar e-mail de teste")
+        self.assertContains(self.client.get("/administracao/aprovacoes/"), "Enviar e-mail de teste")
         r = self.client.post(self.URL, follow=True)
         self.assertContains(r, "E-mail de teste enviado")
         self.assertEqual([m.to for m in mail.outbox], [["chefe@escola.test"]])
@@ -1445,14 +1445,14 @@ class EmailTesteTests(Base):
     def test_avisa_quando_ninguem_recebe(self):
         User.objects.update(email="")
         self.client.force_login(self.chefe)
-        self.assertContains(self.client.get("/administracao/"), "ninguém recebe o aviso")
+        self.assertContains(self.client.get("/administracao/aprovacoes/"), "ninguém recebe o aviso")
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
     def test_so_quem_configura_pode_testar(self):
         adm = User.objects.create_user("adm", email="adm@escola.test", password="senha-longa-1", is_staff=True)
         adm.groups.add(Group.objects.get(name="Administrativo"))
         self.client.force_login(adm)
-        self.assertNotContains(self.client.get("/administracao/"), "Enviar e-mail de teste")
+        self.assertNotContains(self.client.get("/administracao/aprovacoes/"), "Enviar e-mail de teste")
         self.assertEqual(self.client.post(self.URL).status_code, 403)
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
@@ -1652,3 +1652,66 @@ class AtaTests(Base):
         a = Aluno.objects.get(nome_busca="adriana burnett aboud")
         self.assertEqual(a.anos_ata, [1980, 1981])
         self.assertEqual((a.email, a.ano), (EMAIL, 1980))
+
+
+class PainelInicioTests(Base):
+    """Tela inicial do painel (números) e os filtros que o painel lembra."""
+
+    def setUp(self):
+        super().setUp()
+        self.chefe = User.objects.create_superuser("chefe", password="senha-longa-1")
+        self.client.force_login(self.chefe)
+
+    def criar_checkin(self, email, ano, dias_atras, **extra):
+        return Aluno.objects.create(
+            nome=f"Pessoa {email}", ano=ano, turma="301", email=email, consentimento=True,
+            checkin_em=timezone.now() - timedelta(days=dias_atras), **extra,
+        )
+
+    def test_conta_pessoas_e_check_ins_do_periodo(self):
+        self.criar_checkin("a@x.com", 1980, 1)
+        self.criar_checkin("a@x.com", 1981, 2)  # mesma pessoa, outro ano
+        self.criar_checkin("b@x.com", 1995, 3)
+        self.criar_checkin("c@x.com", 2001, 40)  # fora dos 30 dias
+        Aluno.objects.create(nome="Da Ata", ano=1970, turma="1", origem=Aluno.Origem.IMPORTADO, da_ata=True,
+                             checkin_em=timezone.now())  # cadastro da ata não é check-in
+        r = self.client.get("/administracao/?periodo=30d")
+        self.assertEqual((r.context["pessoas"], r.context["checkins"]), (2, 3))
+        self.assertEqual([d["rotulo"] for d in r.context["decadas"]], ["Anos 80", "Anos 90"])
+        self.assertEqual(sum(b["n"] for b in r.context["serie"]["barras"]), 3)
+        self.assertEqual(r.context["serie"]["passo"], "por dia")
+        self.assertEqual(r.context["geral"]["vindos_da_ata"], 1)
+        r = self.client.get("/administracao/?periodo=tudo")
+        self.assertEqual(r.context["checkins"], 4)
+
+    def test_intervalo_de_datas_e_valores_invalidos(self):
+        self.criar_checkin("a@x.com", 1980, 10)
+        hoje = timezone.localdate()
+        de, ate = (hoje - timedelta(days=12)).isoformat(), (hoje - timedelta(days=8)).isoformat()
+        r = self.client.get(f"/administracao/?de={de}&ate={ate}")
+        self.assertEqual((r.context["periodo"].chave, r.context["periodo"].dias, r.context["checkins"]), ("intervalo", 5, 1))
+        r = self.client.get("/administracao/?periodo=xyz")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["periodo"].chave, "30d")
+
+    def test_lembra_o_periodo_e_os_filtros_de_cada_tela(self):
+        self.client.get("/administracao/?periodo=7d")
+        self.assertRedirects(self.client.get("/administracao/"), "/administracao/?periodo=7d")
+        self.client.get("/administracao/gerir/alunos/?ano=1990&q=silva")
+        r = self.client.get("/administracao/gerir/alunos/")
+        self.assertRedirects(r, "/administracao/gerir/alunos/?ano=1990&q=silva", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/administracao/registro/").status_code, 200)  # cada tela tem os seus
+        self.assertRedirects(self.client.get("/administracao/gerir/alunos/?limpar=1"), "/administracao/gerir/alunos/")
+        self.assertEqual(self.client.get("/administracao/gerir/alunos/").status_code, 200)
+
+    def test_quem_so_cuida_do_conteudo_vai_para_os_cadastros(self):
+        editor = User.objects.create_user("editor", password="senha-longa-1", is_staff=True)
+        editor.user_permissions.add(Permission.objects.get(codename="view_sala"), Permission.objects.get(codename="change_sala"))
+        self.client.force_login(editor)
+        self.assertRedirects(self.client.get("/administracao/"), "/administracao/gerir/salas/")
+
+    def test_lista_mostra_data_curta_e_selo_de_situacao(self):
+        self.criar_checkin("a@x.com", 1980, 1, status=Aluno.Status.PENDENTE)
+        html = self.client.get("/administracao/gerir/alunos/").content.decode()
+        self.assertIn('class="chip chip--pendente"', html)
+        self.assertRegex(html, r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}")

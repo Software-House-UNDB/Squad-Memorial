@@ -1,30 +1,154 @@
-/* Painel da administração: seleção em lote, recorte de imagem, foto ampliada e aviso de pendências novas.
+/* Painel da administração: filtros que se aplicam sozinhos, seleção em lote, recorte de imagem, foto ampliada
+   e aviso de pendências novas.
    Sem este arquivo, aprovar e recusar continuam funcionando; o servidor confere a seleção. */
 (function () {
   'use strict';
 
+  document.documentElement.classList.add('js');
+
   // ---- seleção
-  document.querySelectorAll('[data-selecao]').forEach(function (form) {
-    var todas = form.querySelector('[data-todas]');
-    var itens = Array.from(form.querySelectorAll('input[name="selecionados"]'));
-    var qtd = form.querySelector('[data-qtd]');
-    var botoes = form.querySelectorAll('[data-exige-selecao]');
+  function iniciarSelecao(raiz) {
+    raiz.querySelectorAll('[data-selecao]').forEach(function (form) {
+      var todas = form.querySelector('[data-todas]');
+      var itens = Array.from(form.querySelectorAll('input[name="selecionados"]'));
+      var qtd = form.querySelector('[data-qtd]');
+      var botoes = form.querySelectorAll('[data-exige-selecao]');
+      if (!todas) return;
 
-    function atualizar() {
-      var n = itens.filter(function (i) { return i.checked; }).length;
-      qtd.textContent = n ? n + (n === 1 ? ' selecionado' : ' selecionados') : '';
-      todas.checked = n === itens.length;
-      todas.indeterminate = n > 0 && n < itens.length;
-      botoes.forEach(function (b) { b.disabled = n === 0; });
-    }
+      function atualizar() {
+        var n = itens.filter(function (i) { return i.checked; }).length;
+        qtd.textContent = n ? n + (n === 1 ? ' selecionado' : ' selecionados') : '';
+        todas.checked = n === itens.length;
+        todas.indeterminate = n > 0 && n < itens.length;
+        botoes.forEach(function (b) { b.disabled = n === 0; });
+      }
 
-    todas.addEventListener('change', function () {
-      itens.forEach(function (i) { i.checked = todas.checked; });
+      todas.addEventListener('change', function () {
+        itens.forEach(function (i) { i.checked = todas.checked; });
+        atualizar();
+      });
+      itens.forEach(function (i) { i.addEventListener('change', atualizar); });
       atualizar();
     });
-    itens.forEach(function (i) { i.addEventListener('change', atualizar); });
-    atualizar();
-  });
+  }
+  iniciarSelecao(document);
+
+  // ---- filtros que se aplicam sozinhos
+  // Mudar um seletor ou uma data já filtra; a busca filtra enquanto digita (com uma pausa curta).
+  // A lista é trocada sem recarregar a página: o campo continua com o foco e o texto digitado.
+  // O servidor guarda os filtros de cada tela (lembrar_filtros), então voltar à tela traz os mesmos.
+  // Sem JavaScript, o botão "Filtrar" continua lá e tudo funciona do jeito antigo.
+  var resultados = document.querySelector('[data-resultados]');
+  var formFiltros = document.querySelector('form[data-filtros]');
+  var pedidoAtual = null;
+
+  function urlDoForm(form, extra) {
+    var dados = new URLSearchParams();
+    new FormData(form).forEach(function (valor, nome) { if (String(valor).trim()) dados.set(nome, valor); });
+    Object.keys(extra || {}).forEach(function (k) {
+      if (extra[k] === null) dados.delete(k); else dados.set(k, extra[k]);
+    });
+    var q = dados.toString();
+    // sem filtro nenhum: pede para o servidor esquecer os guardados
+    return location.pathname + (q ? '?' + q : '?limpar=1');
+  }
+
+  function carregar(url, modo) {
+    if (!resultados) { location.href = url; return; }
+    if (pedidoAtual) pedidoAtual.abort();
+    var controle = new AbortController();
+    pedidoAtual = controle;
+    resultados.setAttribute('aria-busy', 'true');
+    fetch(url, { credentials: 'same-origin', signal: controle.signal, headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) {
+        if (!r.ok || r.redirected && new URL(r.url).pathname !== location.pathname) throw new Error(r.status);
+        return r.text().then(function (html) { return { html: html, url: r.url }; });
+      })
+      .then(function (res) {
+        var doc = new DOMParser().parseFromString(res.html, 'text/html');
+        var novo = doc.querySelector('[data-resultados]');
+        if (!novo) { location.href = url; return; }
+        resultados.innerHTML = novo.innerHTML;
+        document.querySelectorAll('[data-sincronizar][id]').forEach(function (el) {
+          var par = doc.getElementById(el.id);
+          if (par && !resultados.contains(el)) el.innerHTML = par.innerHTML;
+        });
+        // campos escondidos do formulário (ex.: direção em Entradas e saídas) seguem a página nova
+        var formNovo = doc.querySelector('form[data-filtros]');
+        if (formFiltros && formNovo) {
+          formFiltros.querySelectorAll('input[type="hidden"][name]').forEach(function (campo) {
+            var par = formNovo.querySelector('input[type="hidden"][name="' + campo.name + '"]');
+            if (par) campo.value = par.value;
+          });
+        }
+        var destino = res.url.replace(/[?&]limpar=1/, '');
+        if (modo === 'push') history.pushState({ painel: true }, '', destino);
+        else history.replaceState({ painel: true }, '', destino);
+        iniciarSelecao(resultados);
+        iniciarAmpliar(resultados);
+        resultados.removeAttribute('aria-busy');
+        pedidoAtual = null;
+      })
+      .catch(function (e) {
+        if (e.name === 'AbortError') return;
+        location.href = url;  // sessão expirada, erro do servidor: carrega a página inteira
+      });
+  }
+
+  if (formFiltros) {
+    var espera = null;
+    formFiltros.addEventListener('change', function (e) {
+      if (e.target.type === 'search') return;  // a busca tem o próprio ritmo (input)
+      if (e.target.closest('.periodo__intervalo')) {
+        // intervalo de datas: só aplica com as duas datas, e aí o período rápido deixa de valer
+        var datas = formFiltros.querySelectorAll('input[type="date"]');
+        if (Array.from(datas).some(function (d) { return !d.value; })) return;
+        formFiltros.querySelectorAll('[data-periodo]').forEach(function (a) { a.removeAttribute('aria-current'); });
+      }
+      carregar(urlDoForm(formFiltros));
+    });
+    formFiltros.addEventListener('input', function (e) {
+      if (e.target.type !== 'search') return;
+      clearTimeout(espera);
+      espera = setTimeout(function () { carregar(urlDoForm(formFiltros)); }, 350);
+    });
+    formFiltros.addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearTimeout(espera);
+      carregar(urlDoForm(formFiltros));
+    });
+    // período rápido (tela inicial): troca o período e esquece o intervalo de datas
+    formFiltros.querySelectorAll('[data-periodo]').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        formFiltros.querySelectorAll('input[type="date"]').forEach(function (d) { d.value = ''; });
+        formFiltros.querySelectorAll('[data-periodo]').forEach(function (x) {
+          if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current');
+        });
+        carregar(location.pathname + '?periodo=' + a.dataset.periodo, 'push');
+      });
+    });
+  }
+
+  // Páginas, abas de direção e "Limpar filtros" dentro da lista: troca só a lista.
+  if (resultados) {
+    resultados.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+      var destino = new URL(a.href, location.href);
+      if (destino.origin !== location.origin || destino.pathname !== location.pathname) return;
+      e.preventDefault();
+      if (a.hasAttribute('data-limpar') && formFiltros) {
+        formFiltros.reset();
+        formFiltros.querySelectorAll('input:not([type="hidden"]), select').forEach(function (c) {
+          if (c.tagName === 'SELECT') c.value = ''; else c.value = '';
+        });
+      }
+      carregar(destino.pathname + destino.search, 'push');
+      if (!a.hasAttribute('data-limpar')) resultados.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    window.addEventListener('popstate', function () { location.reload(); });
+  }
 
   // ---- adicionar mais um item (década, acontecimento, vídeo...) sem sair do formulário
   document.querySelectorAll('[data-inline]').forEach(function (grupo) {
@@ -270,16 +394,20 @@
 
   // ---- foto ampliada
   var dialogo = document.getElementById('ampliada');
-  if (dialogo) {
-    var imagem = document.getElementById('ampliada-img');
-    document.querySelectorAll('[data-ampliar]').forEach(function (b) {
+  function iniciarAmpliar(raiz) {
+    if (!dialogo) return;
+    raiz.querySelectorAll('[data-ampliar]').forEach(function (b) {
       b.addEventListener('click', function () {
+        var imagem = document.getElementById('ampliada-img');
         imagem.src = b.dataset.ampliar;
         imagem.alt = 'Foto enviada por ' + b.dataset.legenda;
         document.getElementById('ampliada-legenda').textContent = b.dataset.legenda;
         dialogo.showModal();
       });
     });
+  }
+  if (dialogo) {
+    iniciarAmpliar(document);
     dialogo.querySelector('[data-fechar]').addEventListener('click', function () { dialogo.close(); });
     dialogo.addEventListener('click', function (e) { if (e.target === dialogo) dialogo.close(); });
   }

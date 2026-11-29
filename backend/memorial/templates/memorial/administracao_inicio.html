@@ -1,0 +1,161 @@
+{% extends "memorial/administracao_base.html" %}
+{% load l10n %}
+{% block titulo %}Início{% endblock %}
+{% block corpo %}
+<div class="painel-cab">
+  <div>
+    <p class="sobretitulo">Visão geral</p>
+    <h1>O Memorial em números</h1>
+    <p class="intro">Check-ins feitos pelos ex-alunos no celular, fotos enviadas e o que chegou da ata da escola.</p>
+  </div>
+</div>
+
+<form class="periodo" method="get" data-filtros aria-label="Período">
+  <div class="periodo__opcoes" role="group" aria-label="Período rápido" id="periodo-opcoes" data-sincronizar>
+    {% for chave, rotulo in periodos %}
+      <a class="pilula" href="?periodo={{ chave }}" data-periodo="{{ chave }}"{% if periodo.chave == chave %} aria-current="true"{% endif %}>{{ rotulo }}</a>
+    {% endfor %}
+  </div>
+  <div class="periodo__intervalo{% if periodo.chave == 'intervalo' %} is-ativo{% endif %}">
+    <label for="p-de">De</label>
+    <input id="p-de" type="date" name="de" value="{% if periodo.chave == 'intervalo' %}{{ periodo.inicio|date:'Y-m-d' }}{% endif %}" max="{% now 'Y-m-d' %}">
+    <label for="p-ate">até</label>
+    <input id="p-ate" type="date" name="ate" value="{% if periodo.chave == 'intervalo' %}{{ periodo.fim|date:'Y-m-d' }}{% endif %}" max="{% now 'Y-m-d' %}">
+    <button type="submit" class="botao filtros__aplicar">Ver</button>
+  </div>
+</form>
+
+<div data-resultados>
+  <p class="periodo__legenda num">{{ periodo.inicio|date:"d/m/Y" }}{% if periodo.dias > 1 %} a {{ periodo.fim|date:"d/m/Y" }}{% endif %} · {{ periodo.dias }} dia{{ periodo.dias|pluralize }}</p>
+
+  {% if pendentes.total %}
+    <a class="pendencias entra" href="{% url 'administracao_aprovacoes' %}">
+      <span class="pendencias__selo num">{{ pendentes.total }}</span>
+      <span class="pendencias__texto">
+        <strong>Aguardando aprovação</strong>
+        <span>{% if pendentes.fotos %}{{ pendentes.fotos }} foto{{ pendentes.fotos|pluralize }}{% endif %}{% if pendentes.fotos and pendentes.cadastros %} e {% endif %}{% if pendentes.cadastros %}{{ pendentes.cadastros }} cadastro{{ pendentes.cadastros|pluralize }}{% endif %}. Nada disso aparece nos totens antes de alguém da equipe decidir.</span>
+      </span>
+      <span class="pendencias__acao">Revisar <span class="seta-redonda"><svg width="16" height="16" aria-hidden="true"><use href="#i-seta"/></svg></span></span>
+    </a>
+  {% endif %}
+
+  <ul class="kpis">
+    <li class="kpi kpi--destaque entra">
+      <div class="kpi__nucleo">
+        <span class="kpi__rotulo">Pessoas que fizeram check-in</span>
+        <strong class="kpi__numero num">{{ pessoas }}</strong>
+        {% if pessoas_variacao %}<span class="variacao variacao--{{ pessoas_variacao.1 }}">{{ pessoas_variacao.0 }}</span>
+        {% else %}<span class="kpi__nota">cada pessoa conta uma vez, pelo e-mail</span>{% endif %}
+      </div>
+    </li>
+    <li class="kpi entra">
+      <div class="kpi__nucleo">
+        <span class="kpi__rotulo">Check-ins</span>
+        <strong class="kpi__numero num">{{ checkins }}</strong>
+        {% if checkins_variacao %}<span class="variacao variacao--{{ checkins_variacao.1 }}">{{ checkins_variacao.0 }}</span>
+        {% else %}<span class="kpi__nota">até 3 por pessoa, um por ano em que estudou</span>{% endif %}
+      </div>
+    </li>
+    <li class="kpi entra">
+      <div class="kpi__nucleo">
+        <span class="kpi__rotulo">Fotos enviadas</span>
+        <strong class="kpi__numero num">{{ fotos.total }}</strong>
+        {% if fotos.total %}
+          <span class="kpi__partes num" aria-label="{{ fotos.aprovadas }} aprovadas, {{ fotos.pendentes }} pendentes, {{ fotos.recusadas }} recusadas">
+            <span class="ponto ponto--ok"></span>{{ fotos.aprovadas }} aprovadas
+            <span class="ponto ponto--espera"></span>{{ fotos.pendentes }} pendentes
+            {% if fotos.recusadas %}<span class="ponto ponto--nao"></span>{{ fotos.recusadas }} recusadas{% endif %}
+          </span>
+        {% else %}<span class="kpi__nota">nenhuma no período</span>{% endif %}
+      </div>
+    </li>
+    <li class="kpi entra">
+      <div class="kpi__nucleo">
+        <span class="kpi__rotulo">Acharam o nome na ata</span>
+        <strong class="kpi__numero num">{{ encontraram_na_ata }}</strong>
+        <span class="kpi__nota">check-ins que completaram um cadastro da ata</span>
+      </div>
+    </li>
+  </ul>
+
+  <section class="cartao-painel entra" aria-labelledby="t-serie">
+    <div class="cartao-painel__nucleo">
+      <header class="cartao-painel__cab">
+        <h2 id="t-serie">Check-ins {{ serie.passo }}</h2>
+        {% if pico %}<span class="cartao-painel__nota">Horário de mais movimento: <strong class="num">{{ pico.hora }}h</strong></span>{% endif %}
+      </header>
+      {% if checkins %}
+        <div class="grafico" role="img" aria-label="Gráfico de barras com os check-ins {{ serie.passo }}; os números estão na tabela a seguir.">
+          <div class="grafico__eixo num" aria-hidden="true"><span>{{ serie.maximo }}</span><span>0</span></div>
+          <ol class="grafico__barras" style="--colunas: {{ serie.barras|length }}">
+            {% for b in serie.barras %}
+              <li class="grafico__coluna" title="{{ b.titulo }}: {{ b.n }} check-in{{ b.n|pluralize }}">
+                <span class="grafico__area"><span class="grafico__barra{% if not b.n %} grafico__barra--zero{% endif %}" style="--altura: {{ b.altura|unlocalize }}%"><span class="grafico__valor num">{{ b.n }}</span></span></span>
+                <span class="grafico__rotulo num">{{ b.rotulo }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+        <table class="oculto-visual">
+          <caption>Check-ins {{ serie.passo }}</caption>
+          <thead><tr><th scope="col">Quando</th><th scope="col">Check-ins</th></tr></thead>
+          <tbody>{% for b in serie.barras %}<tr><td>{{ b.titulo }}</td><td>{{ b.n }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% else %}
+        <div class="vazio vazio--leve"><p>Nenhum check-in neste período.</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="duas-colunas">
+    <section class="cartao-painel entra" aria-labelledby="t-decadas">
+      <div class="cartao-painel__nucleo">
+        <header class="cartao-painel__cab"><h2 id="t-decadas">Quando estudaram</h2><span class="cartao-painel__nota">check-ins do período, pelo ano escolhido</span></header>
+        {% if decadas %}
+          <ul class="barras-h">
+            {% for d in decadas %}
+              <li><span class="barras-h__rotulo">{{ d.rotulo }}</span><span class="barras-h__trilho"><span class="barras-h__barra" style="--largura: {{ d.largura|unlocalize }}%"></span></span><span class="barras-h__n num">{{ d.n }}</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="vazio vazio--leve"><p>Sem check-ins no período.</p></div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="cartao-painel entra" aria-labelledby="t-ultimos">
+      <div class="cartao-painel__nucleo">
+        <header class="cartao-painel__cab"><h2 id="t-ultimos">Últimos check-ins</h2>
+          {% if pode_alunos and ultimos %}<a class="cartao-painel__link" href="{% url 'gestao_lista' 'alunos' %}?origem=checkin">Ver todos</a>{% endif %}
+        </header>
+        {% if ultimos %}
+          <ul class="ultimos">
+            {% for a in ultimos %}
+              <li>
+                <span class="ultimos__inicial" aria-hidden="true">{{ a.nome|slice:":1" }}</span>
+                <span class="ultimos__quem">
+                  {% if pode_alunos %}<a href="{% url 'gestao_editar' 'alunos' a.pk %}">{{ a.nome }}</a>{% else %}<strong>{{ a.nome }}</strong>{% endif %}
+                  <small>{{ a.ano }} · Turma {{ a.turma }}{% if a.qtd_fotos %} · {{ a.qtd_fotos }} foto{{ a.qtd_fotos|pluralize }}{% endif %}{% if a.da_ata %} · estava na ata{% endif %}</small>
+                </span>
+                <time class="ultimos__quando num" datetime="{{ a.checkin_em|date:'c' }}">{{ a.checkin_em|date:"d/m H:i" }}</time>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="vazio vazio--leve"><p>Sem check-ins no período.</p></div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="geral entra" aria-labelledby="t-geral">
+  <h2 id="t-geral">Desde o início</h2>
+  <dl class="resumo resumo--geral">
+    <div><dt>Na Sala 06 agora</dt><dd class="num">{{ geral.na_sala }}</dd></div>
+    <div><dt>Pessoas com check-in</dt><dd class="num">{{ geral.pessoas }} <small>({{ geral.total_checkins }} check-ins)</small></dd></div>
+    <div><dt>Vindos da ata</dt><dd class="num">{{ geral.vindos_da_ata }} <small>({{ geral.ata_com_checkin }} já fizeram check-in)</small></dd></div>
+    <div><dt>Da ata, ocultos</dt><dd class="num">{{ geral.ata_ocultos }}{% if pode_alunos and geral.ata_ocultos %} <a class="resumo__link" href="{% url 'gestao_lista' 'alunos' %}?da_ata=1&amp;status=oculto">revisar</a>{% endif %}</dd></div>
+  </dl>
+</section>
+{% endblock %}

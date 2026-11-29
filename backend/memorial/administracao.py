@@ -1,4 +1,5 @@
-"""Painel da administração (/administracao/): aprovação de fotos e cadastros, e as entradas e saídas.
+"""Painel da administração (/administracao/): números do memorial, aprovação de fotos e cadastros, e as
+entradas e saídas.
 
 Os cadastros (salas, décadas, fotos...) ficam em gestao.py.
 
@@ -9,18 +10,20 @@ equipe (is_staff) com as permissões de cada tela (o grupo "Administrativo" já 
 import csv
 from datetime import date
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from . import indicadores
 from .models import Aluno, ConfiguracaoMemorial, FotoAluno, Registro, normalizar
 from .notificacoes import ErroEmail, destinatarios, email_configurado, enviar_teste
 from .registro import alterar_em_lote, registrar
@@ -32,6 +35,15 @@ VER_REGISTRO = "memorial.view_registro"
 APROVAR_FOTOS = "memorial.change_fotoaluno"
 APROVAR_CADASTROS = "memorial.change_aluno"
 CONFIGURAR = "memorial.change_configuracaomemorial"
+VER_ALUNOS = "memorial.view_aluno"
+PODE_INICIO = (APROVAR_FOTOS, APROVAR_CADASTROS, VER_REGISTRO, VER_ALUNOS)
+
+
+def _sem_acesso():
+    return HttpResponseForbidden(
+        "Seu usuário não tem acesso a esta tela. Peça à equipe para incluí-lo no grupo Administrativo.",
+        content_type="text/plain; charset=utf-8",
+    )
 
 
 def _exige(*permissoes):
@@ -41,10 +53,7 @@ def _exige(*permissoes):
         @wraps(view)
         def interna(request, *args, **kwargs):
             if not any(request.user.has_perm(p) for p in permissoes):
-                return HttpResponseForbidden(
-                    "Seu usuário não tem acesso a esta tela. Peça à equipe para incluí-lo no grupo Administrativo.",
-                    content_type="text/plain; charset=utf-8",
-                )
+                return _sem_acesso()
             return view(request, *args, **kwargs)
 
         return never_cache(staff_member_required(interna))
@@ -72,17 +81,68 @@ def contexto_base(request, tela):
         "pendentes": _contagem_pendencias(request.user),
         "pode_aprovar": request.user.has_perm(APROVAR_FOTOS) or request.user.has_perm(APROVAR_CADASTROS),
         "pode_registro": request.user.has_perm(VER_REGISTRO),
+        "pode_inicio": any(request.user.has_perm(p) for p in PODE_INICIO),
         "menu": menu(request),
     }
+
+
+def lembrar_filtros(request, chave):
+    """Os filtros de cada tela ficam guardados na sessão de quem está usando o painel.
+
+    Ao voltar para a tela (pelo menu, depois de salvar um cadastro, de apagar...) sem nada na URL, os últimos
+    filtros voltam sozinhos. "?limpar=1" esquece. Devolve um redirecionamento quando precisa trocar a URL.
+    """
+    guardados = request.session.setdefault("filtros_painel", {})
+    if "limpar" in request.GET:
+        guardados.pop(chave, None)
+        request.session.modified = True
+        return HttpResponseRedirect(request.path)
+    pedidos = {k: v for k, v in request.GET.items() if v.strip()}
+    if pedidos:
+        if guardados.get(chave) != pedidos:
+            guardados[chave] = pedidos
+            request.session.modified = True
+        return None
+    if request.GET:  # só campos vazios: o usuário limpou tudo à mão
+        guardados.pop(chave, None)
+        request.session.modified = True
+        return None
+    if guardados.get(chave):
+
+        return HttpResponseRedirect(f"{request.path}?{urlencode(guardados[chave])}")
+    return None
+
+
+# ---------------------------------------------------------------- início
+
+@require_GET
+@never_cache
+@staff_member_required
+def inicio(request):
+    """Tela de entrada do painel. Quem só cuida do conteúdo das salas vai direto para os cadastros."""
+    if not any(request.user.has_perm(p) for p in PODE_INICIO):
+        secoes = [s for grupo in menu(request).values() for s in grupo]
+        if secoes:
+            return redirect("gestao_lista", secoes[0].slug)
+        return _sem_acesso()
+    if volta := lembrar_filtros(request, "inicio"):
+        return volta
+    periodo = indicadores.ler_periodo(request.GET, indicadores.primeiro_checkin())
+    return render(request, "memorial/administracao_inicio.html", {
+        **contexto_base(request, "inicio"),
+        **indicadores.montar(periodo),
+        "periodos": indicadores.PERIODOS,
+        "pode_alunos": request.user.has_perm(VER_ALUNOS),
+    })
 
 
 # ---------------------------------------------------------------- aprovações
 
 @require_GET
-@_exige(APROVAR_FOTOS, APROVAR_CADASTROS, VER_REGISTRO)
+@_exige(*PODE_INICIO)
 def aprovacoes(request):
     if not (request.user.has_perm(APROVAR_FOTOS) or request.user.has_perm(APROVAR_CADASTROS)):
-        return redirect("administracao_registro")
+        return redirect("administracao")
     pode_fotos = request.user.has_perm(APROVAR_FOTOS)
     pode_cadastros = request.user.has_perm(APROVAR_CADASTROS)
     return render(request, "memorial/administracao_aprovacoes.html", {
@@ -116,7 +176,7 @@ def _decidir(request, pendentes, acoes):
         messages.success(request, f"{n} {resumo}.")
         if n < len(set(ids)):
             messages.warning(request, f"{len(set(ids)) - n} já tinha(m) sido decidido(s) por outra pessoa da equipe.")
-    return redirect("administracao")
+    return redirect("administracao_aprovacoes")
 
 
 @require_POST
@@ -147,12 +207,12 @@ def email_teste(request):
         messages.error(request, "Seu usuário não tem e-mail cadastrado. Cadastre em Admin do Django › Usuários.")
     else:
         try:
-            enviar_teste(request.user.email, request.build_absolute_uri(reverse("administracao")))
+            enviar_teste(request.user.email, request.build_absolute_uri(reverse("administracao_aprovacoes")))
         except ErroEmail as exc:
             messages.error(request, f"O e-mail de teste não foi enviado: {exc}")
         else:
             messages.success(request, f"E-mail de teste enviado para {request.user.email}. Confira a caixa de entrada e o spam.")
-    return redirect("administracao")
+    return redirect("administracao_aprovacoes")
 
 
 @require_GET
@@ -217,6 +277,8 @@ def _aplicar(f):
 @require_GET
 @_exige(VER_REGISTRO)
 def registro(request):
+    if volta := lembrar_filtros(request, "registro"):
+        return volta
     f = _ler_filtros(request.GET)
     contagem = _sem_direcao(f).aggregate(
         todas=Count("id"),
@@ -237,6 +299,7 @@ def registro(request):
         "pagina": pagina,
         "tipos": Registro.Tipo.choices,
         "tem_filtro": any(f.values()),
+        "filtros_ativos": sum(1 for k in ("q", "tipo", "de", "ate") if f[k]),
     })
 
 

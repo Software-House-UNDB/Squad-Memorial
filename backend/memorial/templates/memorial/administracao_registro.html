@@ -10,11 +10,11 @@
     <div><dt>Ex-alunos com check-in</dt><dd>{{ checkins }}</dd></div>
   </dl>
 
-  <form class="filtros" method="get" role="search">
+  <form class="filtros" method="get" role="search" data-filtros>
     <input type="hidden" name="direcao" value="{{ filtros.direcao }}">
     <div class="campo campo--busca">
       <label for="f-q">Buscar por nome ou pessoa da equipe</label>
-      <input id="f-q" type="search" name="q" value="{{ filtros.q }}" placeholder="Ex.: joao silva">
+      <input id="f-q" type="search" name="q" value="{{ filtros.q }}" placeholder="Ex.: joao silva" autocomplete="off">
     </div>
     <div class="campo">
       <label for="f-tipo">Tipo</label>
@@ -32,10 +32,15 @@
       <input id="f-ate" type="date" name="ate" value="{{ filtros.ate|date:'Y-m-d' }}">
     </div>
     <div class="filtros__botoes">
-      <button type="submit" class="botao botao--forte">Filtrar</button>
-      {% if tem_filtro %}<a class="botao" href="{% url 'administracao_registro' %}">Limpar</a>{% endif %}
+      <button type="submit" class="botao botao--forte filtros__aplicar">Filtrar</button>
     </div>
   </form>
+
+  <div data-resultados>
+  <div class="filtros-estado">
+    {% if filtros_ativos %}<span>{{ filtros_ativos }} filtro{{ filtros_ativos|pluralize }} ativo{{ filtros_ativos|pluralize }}</span>
+      <a class="pilula pilula--limpar" href="?limpar=1" data-limpar><svg width="14" height="14" aria-hidden="true"><use href="#i-x"/></svg>Limpar filtros</a>{% endif %}
+  </div>
 
   <div class="barra">
     <nav class="direcoes" aria-label="Direção">
@@ -73,8 +78,9 @@
       {% if pagina.has_next %}<a class="botao" href="{% querystring pagina=pagina.next_page_number %}">Próxima</a>{% endif %}
     </nav>
   {% elif tem_filtro %}
-    <div class="vazio"><p>Nenhum registro com estes filtros.</p><a class="botao" href="{% url 'administracao_registro' %}">Limpar os filtros</a></div>
+    <div class="vazio"><p>Nenhum registro com estes filtros.</p><a class="botao" href="?limpar=1" data-limpar>Limpar os filtros</a></div>
   {% else %}
     <div class="vazio"><p>Ainda não há registros. O primeiro check-in ou alteração no admin aparece aqui.</p></div>
   {% endif %}
+  </div>
 {% endblock %}

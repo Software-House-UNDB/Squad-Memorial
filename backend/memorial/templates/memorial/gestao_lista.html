@@ -7,15 +7,15 @@
 </div>
 
 {% if tem_busca or filtros %}
-  <form class="filtros filtros--lista" method="get" role="search">
+  <form class="filtros filtros--lista" method="get" role="search" data-filtros>
     {% if tem_busca %}
       <div class="campo campo--busca">
         <label for="f-q">Buscar</label>
-        <input id="f-q" type="search" name="q" value="{{ busca }}">
+        <input id="f-q" type="search" name="q" value="{{ busca }}" placeholder="Digite e a lista já filtra" autocomplete="off">
       </div>
     {% endif %}
     {% for f in filtros %}
-      <div class="campo">
+      <div class="campo{% if f.atual %} campo--ativo{% endif %}">
         <label for="f-{{ f.nome }}">{{ f.rotulo }}</label>
         <select id="f-{{ f.nome }}" name="{{ f.nome }}">
           <option value="">Todos</option>
@@ -24,12 +24,17 @@
       </div>
     {% endfor %}
     <div class="filtros__botoes">
-      <button type="submit" class="botao">Filtrar</button>
-      {% if tem_filtro %}<a class="botao" href="{% url 'gestao_lista' secao.slug %}">Limpar</a>{% endif %}
+      <button type="submit" class="botao filtros__aplicar">Filtrar</button>
     </div>
   </form>
 {% endif %}
 
+<div data-resultados>
+<div class="filtros-estado" id="filtros-estado" data-sincronizar>
+  <span class="num">{{ pagina.paginator.count }} resultado{{ pagina.paginator.count|pluralize }}</span>
+  {% if tem_filtro %}<span class="filtros-estado__ativos">· {{ filtros_ativos }} filtro{{ filtros_ativos|pluralize }} ativo{{ filtros_ativos|pluralize }}</span>
+    <a class="pilula pilula--limpar" href="?limpar=1" data-limpar><svg width="14" height="14" aria-hidden="true"><use href="#i-x"/></svg>Limpar filtros</a>{% endif %}
+</div>
 {% if linhas %}
 <form method="post" {% if com_selecao %}data-selecao{% endif %}>
   {% csrf_token %}
@@ -86,6 +91,7 @@
                 <td data-rotulo="{{ c.rotulo }}">
                   {% if forloop.first %}<a href="{{ l.url }}">{{ c.valor }}</a>
                   {% elif c.booleano is not None %}<span class="chip{% if c.booleano %} chip--sim{% endif %}">{{ c.valor }}</span>
+                  {% elif c.selo %}<span class="chip chip--{{ c.selo }}" title="{{ c.titulo }}">{{ c.valor }}</span>
                   {% else %}{{ c.valor }}{% endif %}
                 </td>
               {% endfor %}
@@ -102,8 +108,9 @@
   {% if pagina.has_next %}<a class="botao" href="{% querystring pagina=pagina.next_page_number %}">Próxima</a>{% endif %}
 </nav>
 {% elif tem_filtro %}
-  <div class="vazio"><p>Nada encontrado com estes filtros.</p><a class="botao" href="{% url 'gestao_lista' secao.slug %}">Limpar os filtros</a></div>
+  <div class="vazio"><p>Nada encontrado com estes filtros.</p><a class="botao" href="?limpar=1" data-limpar>Limpar os filtros</a></div>
 {% else %}
   <div class="vazio"><p>Ainda não há nada cadastrado aqui.</p>{% if pode_adicionar %}<a class="botao botao--forte" href="{% url 'gestao_novo' secao.slug %}">Adicionar {{ secao.singular }}</a>{% endif %}</div>
 {% endif %}
+</div>
 {% endblock %}
