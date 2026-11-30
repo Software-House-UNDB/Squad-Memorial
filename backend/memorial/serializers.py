@@ -155,8 +155,12 @@ def _so_usuario(valor, dominio):
 
 class CheckinSerializer(serializers.Serializer):
     nome = serializers.CharField(max_length=120, allow_blank=True, error_messages={"max_length": MSG["nome"]})
-    ano = serializers.CharField(max_length=4, allow_blank=True)
-    turma = serializers.CharField(max_length=30, allow_blank=True, error_messages={"max_length": MSG["turma"]})
+    # Ano e turma são opcionais; "visitante" (não estudou no Dom Bosco) ignora os dois.
+    ano = serializers.CharField(max_length=4, required=False, allow_blank=True, default="")
+    turma = serializers.CharField(
+        max_length=30, required=False, allow_blank=True, default="", error_messages={"max_length": MSG["turma"]},
+    )
+    visitante = serializers.BooleanField(required=False, default=False)
     email = serializers.CharField(max_length=254, allow_blank=True)
     instagram = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     facebook = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
@@ -179,6 +183,8 @@ class CheckinSerializer(serializers.Serializer):
         return " ".join(partes)
 
     def validate_ano(self, v):
+        if not str(v or "").strip():
+            return None
         try:
             ano = int(v)
         except (TypeError, ValueError):
@@ -188,10 +194,7 @@ class CheckinSerializer(serializers.Serializer):
         return ano
 
     def validate_turma(self, v):
-        v = re.sub(r"\s+", " ", v).strip()
-        if not v:
-            raise serializers.ValidationError(MSG["turma"])
-        return v
+        return re.sub(r"\s+", " ", v or "").strip()
 
     def validate_email(self, v):
         v = v.strip().lower()
@@ -244,6 +247,8 @@ class CheckinSerializer(serializers.Serializer):
         return limpas
 
     def validate(self, dados):
+        if dados.get("visitante"):
+            dados["ano"], dados["turma"] = None, ""
         if dados.get("redes") is None:
             # Já validados em validate_instagram e validate_facebook. O Facebook fica como veio (pode ter caminho e ?id=).
             dados["redes"] = [
@@ -267,6 +272,8 @@ def cadastro_da_ata(nome, ano):
     candidatos = Aluno.objects.select_for_update().filter(
         da_ata=True, consentimento=False, email="", nome_busca=normalizar(nome),
     ).order_by("id")
+    if ano is None:
+        return None
     for a in candidatos:
         if ano == a.ano or ano in a.anos_ata:
             return a
@@ -283,6 +290,7 @@ def registrar_checkin(dados, imagens, config: ConfiguracaoMemorial, url_painel):
     campos = {
         "nome": dados["nome"],
         "turma": dados["turma"],
+        "visitante": bool(dados.get("visitante")),
         "instagram": dados["instagram"],
         "facebook": dados["facebook"],
         "consentimento": True,

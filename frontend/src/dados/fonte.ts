@@ -73,8 +73,10 @@ async function servidorResponde(): Promise<boolean> {
 /** Envia o formulário: no check-in direto, na etapa 1 (pedir o código) ou na etapa 2 (com o código). */
 async function enviarCheckin(d: DadosCheckin, { codigo, fotos, esperado }: Envio, limiteMs: number): Promise<ResultadoCheckin> {
   const corpo = new FormData();
-  for (const k of ['nome', 'ano', 'email', 'site'] as const) corpo.append(k, d[k]);
-  corpo.append('turma', d.turma);
+  for (const k of ['nome', 'email', 'site'] as const) corpo.append(k, d[k]);
+  corpo.append('ano', d.visitante ? '' : d.ano);
+  corpo.append('turma', d.visitante ? '' : d.turma);
+  corpo.append('visitante', d.visitante ? 'true' : 'false');
   // A rede social cabe nos campos que o servidor já conhece.
   const { rede, usuario } = normalizarRede(d.rede, d.usuario);
   const redes = empacotar(rede, usuario);

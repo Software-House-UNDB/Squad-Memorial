@@ -8,7 +8,6 @@ import type { DadosCheckin, ErrosCheckin } from './tipos';
 export const MENSAGENS = {
   nome: 'Escreva nome e sobrenome.',
   ano: 'Escolha o ano em que estudou.',
-  turma: 'Informe a turma, por exemplo 3º A.',
   email: 'Informe um e-mail válido, por exemplo nome@email.com.',
   redeSemEscolha: 'Escolha qual é a rede social.',
   redeInvalida: (rotulo: string) => `Confira o usuário: ele não parece ser do ${rotulo}.`,
@@ -24,10 +23,9 @@ export function validarCheckin(d: DadosCheckin, anoInicial: number, anoAtual: nu
   const erros: ErrosCheckin = {};
   const partes = d.nome.trim().split(/\s+/).filter((p) => /\p{L}/u.test(p));
   if (partes.length < 2 || partes.join(' ').length < 4) erros.nome = MENSAGENS.nome;
+  // ano e turma são opcionais; o ano, se escolhido, precisa estar no intervalo da escola
   const ano = Number(d.ano);
-  if (!d.ano || !Number.isInteger(ano) || ano < anoInicial || ano > anoAtual) erros.ano = MENSAGENS.ano;
-  const turma = d.turma.replace(/\s+/g, ' ').trim();
-  if (!turma) erros.turma = MENSAGENS.turma;
+  if (!d.visitante && d.ano && (!Number.isInteger(ano) || ano < anoInicial || ano > anoAtual)) erros.ano = MENSAGENS.ano;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) erros.email = MENSAGENS.email;
   // Rede escolhida sem usuário é ignorada; usuário sem rede, ou que não é daquela rede, é erro.
   const { rede, usuario } = normalizarRede(d.rede, d.usuario);

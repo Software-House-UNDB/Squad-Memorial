@@ -268,6 +268,8 @@ function gravarLocal(d: DadosCheckin): ResultadoCheckin {
   if (Object.keys(erros).length) return { ok: false, erros };
   if (d.site.trim()) return { ok: true };
   const email = d.email.trim().toLowerCase();
+  // visitante ou sem ano: como no servidor, fica fora da Sala 06 (aqui, simplesmente não entra no diretório)
+  if (d.visitante || !d.ano) return { ok: true };
   const ano = Number(d.ano);
   // Mesma regra do servidor: um check-in por e-mail e ano, até 3 por e-mail.
   const doEmail = checkinsLocais().filter((a) => a.email === email);

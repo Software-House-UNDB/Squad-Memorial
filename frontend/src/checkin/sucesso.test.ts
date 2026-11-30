@@ -11,4 +11,9 @@ describe('tela final do check-in', () => {
     expect(textoSucesso(false, 0)).toMatch(/já encontram você pelo nome\.$/);
     expect(textoSucesso(false, 1)).toMatch(/fotos aparecem depois da aprovação/);
   });
+
+  it('visitante ou sem ano: agradece, sem prometer a Sala 06', () => {
+    expect(textoSucesso(false, 0, false)).toBe('Obrigado pela visita ao Memorial Dom Bosco!');
+    expect(textoSucesso(true, 2, false)).not.toMatch(/Sala 06/);
+  });
 });

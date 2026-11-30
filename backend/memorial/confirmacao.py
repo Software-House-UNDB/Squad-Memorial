@@ -116,7 +116,8 @@ def pedir_codigo(email, nome, ano, config: ConfiguracaoMemorial):
     if motivo:
         maximo = settings.CHECKIN_MAX_POR_EMAIL
         explicacao = (
-            f"Este e-mail já tem um check-in de {ano} no Memorial Dom Bosco, e cada e-mail faz um check-in por ano"
+            (f"Este e-mail já tem um check-in de {ano} no Memorial Dom Bosco, e cada e-mail faz um check-in por ano"
+             if ano else "Este e-mail já tem um check-in sem ano no Memorial Dom Bosco")
             if motivo == "ano" else
             f"Este e-mail já tem {maximo} check-ins no Memorial Dom Bosco, o máximo para um mesmo e-mail"
         )

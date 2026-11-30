@@ -89,7 +89,7 @@ def avisar_equipe(aluno, fotos, novo, url_painel):
     if perfil_pendente:
         pendencias.append("cadastro para aprovar")
     corpo = (
-        f"{aluno.nome} ({aluno.ano}, {aluno.turma}) fez check-in no Memorial: {' e '.join(pendencias)}.\n\n"
+        f"{aluno} fez check-in no Memorial: {' e '.join(pendencias)}.\n\n"
         f"Nada aparece nos totens antes da aprovação. Aprove ou recuse em:\n{url_painel}\n"
     )
     try:
@@ -99,7 +99,11 @@ def avisar_equipe(aluno, fotos, novo, url_painel):
                 imagens.append(arquivo.read())
         contexto = {
             "nome": aluno.nome, "pendencias": " e ".join(pendencias), "url_painel": url_painel,
-            "linhas": [("Ano", aluno.ano), ("Turma", aluno.turma), ("Para aprovar", " e ".join(pendencias))],
+            "linhas": [
+                ("Ano", "Visitante" if aluno.visitante else aluno.ano or "Não informado"),
+                ("Turma", "—" if aluno.visitante else aluno.turma or "Não informada"),
+                ("Para aprovar", " e ".join(pendencias)),
+            ],
         }
         conexao = get_connection()
         mensagens = [

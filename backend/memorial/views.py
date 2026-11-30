@@ -65,7 +65,9 @@ def _sala_ativa(numero):
 
 def alunos_visiveis():
     """Na Sala 06 só aparece quem está aprovado e deu consentimento no check-in, ou veio da ata da escola."""
-    return Aluno.objects.filter(Q(consentimento=True) | Q(da_ata=True), status=Aluno.Status.APROVADO)
+    return Aluno.objects.filter(
+        Q(consentimento=True) | Q(da_ata=True), status=Aluno.Status.APROVADO, ano__isnull=False, visitante=False,
+    )
 
 
 def calcular_versao(sala):
@@ -187,6 +189,8 @@ def colegas(request, pk):
     """Todos os colegas de turma (mesmo ano e mesma turma) de um ex-aluno, em páginas: ?pagina=2."""
     a = get_object_or_404(alunos_visiveis(), pk=pk)
     qs = alunos_visiveis().filter(ano=a.ano, turma_chave=a.turma_chave).exclude(pk=a.pk)
+    if not a.turma_chave:  # sem turma não há "colegas de turma"
+        qs = qs.none()
     total = qs.count()
     paginas = max(1, math.ceil(total / COLEGAS_POR_PAGINA))
     pagina = min(max(1, _inteiro(request.query_params.get("pagina"), 1)), paginas)
@@ -205,6 +209,8 @@ def aluno(request, pk):
     a = get_object_or_404(alunos_visiveis().prefetch_related("redes"), pk=pk)
     fotos = a.fotos.filter(status=FotoAluno.Status.APROVADA)
     turma = alunos_visiveis().filter(ano=a.ano, turma_chave=a.turma_chave).exclude(pk=a.pk)
+    if not a.turma_chave:  # sem turma não há "colegas de turma"
+        turma = turma.none()
     colegas = list(_ordenar(turma)[:COLEGAS_NO_PERFIL])
     total = len(colegas) if len(colegas) < COLEGAS_NO_PERFIL else turma.count()
     return Response(montar_aluno_perfil(a, fotos, colegas, total), headers=SEM_CACHE)
