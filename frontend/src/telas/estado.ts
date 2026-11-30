@@ -35,7 +35,8 @@ export interface EstadoTotem {
   ano: number | null;
   /** Filtro de década da busca de ex-alunos. */
   decada: [number, number] | null;
-  paginaBusca: number;
+  /** Bloco de rolagem da busca (240 pessoas cada): 1, 2, … */
+  blocoBusca: number;
   teclado: boolean;
 }
 
@@ -52,7 +53,7 @@ export const INICIAL: EstadoTotem = {
   q: '',
   ano: null,
   decada: null,
-  paginaBusca: 1,
+  blocoBusca: 1,
   teclado: false,
 };
 
