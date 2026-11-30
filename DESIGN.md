@@ -118,7 +118,7 @@ Os tokens ficam em `frontend/src/estilos/tokens.css`; para aplicar o manual da m
 - **Branco gelo** (`--marfim`, `#F6F8F8`), **areia**, **cartão** (`#FFFFFF`), **linha**: superfícies.
 - **Branco** (`--branco`, `#FFFFFF`): **todo texto sobre a cor do espaço** (aba ativa, selo, ano,
   cartão do perfil). Não use o branco gelo aí: sobre a Esportes ele dá 4,37:1.
-- **Cor do espaço**: 1 Fundação `#8E6918`, 2 Diretores `#2F62B0`, 3 Professores `#17805F`,
+- **Cor do espaço**: 1 Fundação `#8E6918`, 2 Diretores `#2F62B0`, 3 Educadores `#17805F`,
   4 Artes `#C43F60`, 5 Esportes `#B85A0C`, 6 Alunos `#6E4BA8`. Entra no selo do cabeçalho, na borda
   inferior do cabeçalho, na aba ativa, no período/década selecionado e na capa e no cartão do perfil (degradê da cor para uma versão 40% mais escura).
 

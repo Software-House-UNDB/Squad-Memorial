@@ -684,7 +684,7 @@ class SeisEspacosTests(Base):
         salas = list(Sala.objects.values_list("numero", "slug", "cor", "tipo"))
         self.assertEqual(salas, [
             (1, "fundacao", "#8E6918", "conteudo"), (2, "diretores", "#2F62B0", "conteudo"),
-            (3, "professores", "#17805F", "conteudo"), (4, "artes", "#C43F60", "conteudo"),
+            (3, "educadores", "#17805F", "conteudo"), (4, "artes", "#C43F60", "conteudo"),
             (5, "esporte", "#B85A0C", "conteudo"), (6, "alunos", "#6E4BA8", "fechamento"),
         ])
 
@@ -692,7 +692,7 @@ class SeisEspacosTests(Base):
         # migração 0017: os mesmos títulos de frontend/src/dados/salas.ts, sem subtítulo
         self.assertEqual(list(Sala.objects.values_list("numero", "nome", "titulo", "subtitulo")), [
             (1, "Fundação", "Nossas Origens", ""), (2, "Diretores", "Liderança e Legado", ""),
-            (3, "Professores", "Mestres de Gerações", ""), (4, "Artes", "Palco e Ateliê", ""),
+            (3, "Educadores", "Mestres de Gerações", ""), (4, "Artes", "Palco e Ateliê", ""),
             (5, "Esportes", "Campeões", ""), (6, "Alunos", "Memórias vivas", ""),
         ])
 
