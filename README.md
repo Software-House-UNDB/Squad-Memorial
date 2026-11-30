@@ -7,7 +7,7 @@ celular** do visitante. Quem faz o check-in na entrada pode ser encontrado pelos
 |---|---|---|---|
 | 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo (7 pontos, um marco por ano), Fotos (períodos de 5 anos) e Vídeos (por ora, aviso "em produção") |
 | 02 | Diretores | Liderança e Legado | idem |
-| 03 | Professores | Mestres de Gerações | idem |
+| 03 | Educadores | Mestres de Gerações | idem |
 | 04 | Artes | Palco e Ateliê | idem |
 | 05 | Esportes | Campeões | idem |
 | 06 | Alunos | Memórias vivas | as mesmas 4 abas **e** a aba **Colegas**: busca de ex-alunos por nome, ano ou década, e o perfil de cada pessoa |
@@ -470,7 +470,7 @@ Os arquivos antigos de `/media` (fotos, vídeos, páginas de documento) ficam no
 ## Atualizando das 5 salas para os 6 espaços
 
 A migração `0011` renumera as salas, e o conteúdo já cadastrado vai junto: 1 Educação → 1 Fundação, 2 Troféus → 5 Esporte,
-3 Artes → 4 Artes, 4 Professoras → 3 Professores, 5 Fechamento → 6 Alunos; a 2 Diretores é nova. Nome, título, subtítulo e cor
+3 Artes → 4 Artes, 4 Professoras → 3 Professores (hoje Educadores, migração `0024`), 5 Fechamento → 6 Alunos; a 2 Diretores é nova. Nome, título, subtítulo e cor
 são substituídos. Faça o backup antes e **confira o `/sala/N` de cada totem**: os que estavam em 2 a 5 passam a mostrar outro espaço.
 
 ## Atualizando para os títulos novos e a linha do tempo por ano
