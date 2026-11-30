@@ -10,11 +10,11 @@
  */
 import { ErroHttp } from './erro';
 import exemplo from './exemplo.json';
-import { corresponde, normalizar } from './regras';
+import { chaveTurma, correspondeNomeOuTurma, normalizar } from './regras';
 import { SALAS_PADRAO } from './salas';
 import type {
   AlunoPerfil, AlunoResumo, ConfigCheckin, ConfigMemorial, DadosCheckin, Decada, FiltroAlunos,
-  Fonte, Foto, PaginaAlunos, RespostaSala, ResultadoCheckin, Video,
+  Fonte, Foto, PaginaAlunos, PaginaColegas, RespostaSala, ResultadoCheckin, Video,
 } from './tipos';
 import { empacotar, normalizarRede } from './redes';
 import { TERMO_PADRAO } from './termo';
@@ -148,8 +148,7 @@ interface AlunoDemo extends AlunoResumo {
   email?: string;
 }
 
-const turmaChave = (t: string) =>
-  normalizar(t).replace(/[º°ª]/g, ' ').replace(/(\d)[oa]\s+(?=\S)/g, '$1 ').replace(/[^0-9a-z]/g, '');
+const turmaChave = chaveTurma;
 
 function pessoasExemplo(): AlunoDemo[] {
   const agora = Date.now();
@@ -186,6 +185,10 @@ function ordenar(lista: AlunoDemo[]): AlunoDemo[] {
     || normalizar(a.nome).localeCompare(normalizar(b.nome)));
 }
 
+const COLEGAS_POR_PAGINA = 24;
+const colegasDe = (todos: AlunoDemo[], a: AlunoDemo) =>
+  ordenar(todos.filter((x) => x.id !== a.id && x.ano === a.ano && turmaChave(x.turma) === turmaChave(a.turma)));
+
 const resumo = ({ id, nome, ano, turma, foto, checkinEm, novo }: AlunoDemo): AlunoResumo => ({ id, nome, ano, turma, foto, checkinEm, novo });
 
 export const fonteDemo: Fonte = {
@@ -195,7 +198,7 @@ export const fonteDemo: Fonte = {
   async alunos(f: FiltroAlunos): Promise<PaginaAlunos> {
     const todos = diretorio();
     const filtrados = ordenar(todos.filter((a) =>
-      corresponde(a.nome, f.q)
+      correspondeNomeOuTurma(a.nome, a.turma, f.q)
       && (!f.ano || a.ano === f.ano)
       && (!f.decada || (a.ano >= f.decada[0] && a.ano <= f.decada[1]))));
     const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
@@ -211,12 +214,26 @@ export const fonteDemo: Fonte = {
     const todos = diretorio();
     const a = todos.find((x) => String(x.id) === String(id));
     if (!a) throw new ErroHttp(404);
-    const colegas = ordenar(todos.filter((x) => x.id !== a.id && x.ano === a.ano && turmaChave(x.turma) === turmaChave(a.turma)));
+    const colegas = colegasDe(todos, a);
     return {
       ...resumo(a),
       recente: Date.parse(a.checkinEm) >= Date.now() - 2 * 3_600_000,
       instagram: a.instagram, facebook: a.facebook, fotos: a.fotos,
       colegas: colegas.slice(0, 4).map(resumo),
+      totalColegas: colegas.length,
+    };
+  },
+
+  async colegas(id, pagina): Promise<PaginaColegas> {
+    const todos = diretorio();
+    const a = todos.find((x) => String(x.id) === String(id));
+    if (!a) throw new ErroHttp(404);
+    const colegas = colegasDe(todos, a);
+    const paginas = Math.max(1, Math.ceil(colegas.length / COLEGAS_POR_PAGINA));
+    const p = Math.min(Math.max(1, pagina), paginas);
+    return {
+      total: colegas.length, pagina: p, paginas, porPagina: COLEGAS_POR_PAGINA,
+      resultados: colegas.slice((p - 1) * COLEGAS_POR_PAGINA, p * COLEGAS_POR_PAGINA).map(resumo),
     };
   },
 

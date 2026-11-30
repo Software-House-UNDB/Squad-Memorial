@@ -1,14 +1,15 @@
 /**
  * Aba Colegas · Perfil de um ex-aluno, no formato de rede social: capa dourada, foto,
  * nome e quatro abas (Visão geral, Fotos, Colegas, Sobre). Só aparece o que a pessoa autorizou no
- * check-in; o e-mail nunca aparece.
+ * check-in; o e-mail nunca aparece (e a tela não precisa dizer isso a cada perfil).
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import monogramaBranco from '../assets/memorial/monograma-branco.png';
 import { Avatar } from '../componentes/Avatar';
 import { Icone, type NomeIcone } from '../componentes/Icone';
 import { Imagem } from '../componentes/Imagem';
 import type { EstadoAluno } from '../dados/alunos';
+import { fonte } from '../dados/fonte';
 import { lerRedes, redePorId } from '../dados/redes';
 import { dataCurta, nomeCurto } from '../dados/regras';
 import type { AlunoResumo, FotoAluno } from '../dados/tipos';
@@ -17,8 +18,6 @@ import type { AbaPerfil } from './estado';
 /** Miniaturas na Visão geral (6 colunas) e na aba Fotos (até 2 linhas de 6). */
 const MAX_FOTOS_GERAL = 6;
 const MAX_FOTOS = 12;
-/** Cartões de colega na aba Colegas (a API devolve no máximo 4). */
-const MAX_COLEGAS_CARTOES = 12;
 const MAX_PILHA = 5;
 /** Tamanho máximo da lista de colegas que a API devolve. */
 const MAX_COLEGAS_API = 4;
@@ -131,8 +130,35 @@ function CartaoColega({ c, aoAbrir }: { c: AlunoResumo; aoAbrir: (id: number | s
   );
 }
 
+/**
+ * Colegas da turma na aba Colegas: começa com os do perfil (até 4) e "Ver mais colegas" traz o resto
+ * do servidor, 24 de cada vez, até a turma inteira.
+ */
+function useColegasDaTurma(id: number | string | undefined, iniciais: AlunoResumo[], total: number) {
+  const [estado, setEstado] = useState({ lista: iniciais, pagina: 0, carregando: false, falhou: false });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recomeça só quando muda o perfil aberto
+  useEffect(() => setEstado({ lista: iniciais, pagina: 0, carregando: false, falhou: false }), [id]);
+  const faltam = Math.max(0, total - estado.lista.length);
+  const verMais = () => {
+    if (id === undefined || estado.carregando) return;
+    const proxima = estado.pagina + 1;
+    setEstado((e) => ({ ...e, carregando: true, falhou: false }));
+    fonte
+      .colegas(id, proxima)
+      .then((pg) => setEstado((e) => {
+        // a página 1 já inclui os do perfil; junta sem repetir ninguém
+        const vistos = new Set(e.lista.map((c) => c.id));
+        const novos = pg.resultados.filter((c) => !vistos.has(c.id));
+        return { lista: [...e.lista, ...novos], pagina: proxima, carregando: false, falhou: false };
+      }))
+      .catch(() => setEstado((e) => ({ ...e, carregando: false, falhou: true })));
+  };
+  return { ...estado, faltam, verMais };
+}
+
 export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto }: Props) {
   const { perfil: p, erro } = aluno;
+  const colegasTurma = useColegasDaTurma(p?.id, p?.colegas ?? [], p?.totalColegas ?? p?.colegas.length ?? 0);
 
   const voltar = (
     <button type="button" className="tt-voltar" onClick={aoVoltar}>
@@ -171,10 +197,13 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
 
   const primeiroNome = p.nome.split(' ')[0];
   const contColegas = colegasMais ? `${nColegas}+` : String(nColegas);
+  const daAta = p.fezCheckin === false;
   const textoSemFotos = p.recente
-    ? 'As fotos enviadas no check-in aparecem aqui depois da aprovação da equipe.'
-    : 'Nenhuma foto aprovada ainda.';
-  const semColegas = <Vazio icone="users">Ninguém da mesma turma fez check-in ainda.</Vazio>;
+    ? 'As fotos enviadas no check-in aparecem aqui em breve.'
+    : daAta
+      ? `Quando ${primeiroNome} fizer o check-in, as lembranças enviadas aparecem aqui.`
+      : `Ainda não há fotos de ${primeiroNome} no Memorial.`;
+  const semColegas = <Vazio icone="users">Ainda não encontramos colegas desta turma no Memorial.</Vazio>;
 
   return (
     <div className="tt-perfil entra">
@@ -236,20 +265,18 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                 <div><dt>ANO EM QUE ESTUDOU</dt><dd className="serif num">{p.ano}</dd></div>
                 <div><dt>TURMA</dt><dd className="serif">{turma}</dd></div>
               </dl>
-              {redes.length ? redes.map((r) => (
+              {redes.map((r) => (
                 <div key={r.id} className="tt-pcard__rede">
                   <Icone nome={r.icone} tamanho={20} />
                   <span className="so-leitor">{r.rotulo}: </span>
                   {r.texto}
                 </div>
-              )) : (
-                <div className="tt-pcard__rede tt-pcard__apagada">
-                  <Icone nome="link" tamanho={20} /> Nenhuma rede social informada
-                </div>
+              ))}
+              {daAta && (
+                <p className="tt-pcard__nota">
+                  <Icone nome="cap" tamanho={20} /> Registro da ata da escola
+                </p>
               )}
-              <p className="tt-pcard__nota">
-                <Icone nome="lock" tamanho={20} /> E-mail oculto pelo Memorial
-              </p>
             </section>
             <div className="tt-pgeral__dir">
               <section className="fcard">
@@ -303,9 +330,22 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
               n={`${colegasMais ? `${nColegas} ou mais` : nColegas} no Memorial`}
             />
             {nColegas ? (
-              <div className="fc-colegas">
-                {p.colegas.slice(0, MAX_COLEGAS_CARTOES).map((c) => <CartaoColega key={c.id} c={c} aoAbrir={aoAbrir} />)}
-              </div>
+              <>
+                <div className="fc-colegas rola">
+                  {colegasTurma.lista.map((c) => <CartaoColega key={c.id} c={c} aoAbrir={aoAbrir} />)}
+                </div>
+                {(colegasTurma.faltam > 0 || colegasMais) && (
+                  <div className="fc-vermais">
+                    <span className="num">
+                      Mostrando {colegasTurma.lista.length} de {colegasMais ? `${nColegas}+` : nColegas}
+                    </span>
+                    <button type="button" className="fc-vermais__btn" onClick={colegasTurma.verMais} disabled={colegasTurma.carregando}>
+                      {colegasTurma.carregando ? 'Carregando…' : colegasTurma.falhou ? 'Tentar de novo' : 'Ver mais colegas'}
+                      <span className="fc-vermais__seta" aria-hidden="true"><Icone nome="down" tamanho={18} traco={2} /></span>
+                    </button>
+                  </div>
+                )}
+              </>
             ) : semColegas}
           </section>
         )}
@@ -335,8 +375,8 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                 <TituloCartao titulo="No Memorial" />
                 <ul className="irows">
                   <LinhaSobre icone="check">
-                    {p.fezCheckin === false ? (
-                      'Registro da ata da escola · ainda sem check-in'
+                    {daAta ? (
+                      'Nome encontrado na ata da escola'
                     ) : p.recente ? (
                       'Check-in feito agora'
                     ) : (
@@ -346,20 +386,10 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                     )}
                   </LinhaSobre>
                   <LinhaSobre icone="image">
-                    {p.fotos.length} {p.fotos.length === 1 ? 'foto aprovada' : 'fotos aprovadas'} pela equipe
+                    {p.fotos.length ? `${p.fotos.length} ${p.fotos.length === 1 ? 'foto' : 'fotos'} no Memorial` : 'Sem fotos no Memorial por enquanto'}
                   </LinhaSobre>
                   <LinhaSobre icone="users">
                     {colegasMais ? `${nColegas} ou mais colegas` : `${nColegas} ${nColegas === 1 ? 'colega' : 'colegas'}`} da mesma turma no Memorial
-                  </LinhaSobre>
-                </ul>
-              </section>
-              <section className="fcard">
-                <TituloCartao titulo="Privacidade" />
-                <ul className="irows">
-                  <LinhaSobre icone="lock" apagada>
-                    {p.fezCheckin === false
-                      ? 'Nome, ano e turma vêm da ata da escola. A pessoa pode completar o perfil fazendo o check-in.'
-                      : 'Só aparece o que a pessoa autorizou no check-in. O e-mail nunca é mostrado e as fotos passam pela equipe antes de aparecer.'}
                   </LinhaSobre>
                 </ul>
               </section>

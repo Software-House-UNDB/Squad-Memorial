@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  apresentacaoDaSala, corresponde, decadas, iniciais, nomeCurto, periodosDasFotos, rotuloDecada, separarDestaques, trechos,
+  apresentacaoDaSala, buscaDeTurma, chaveTurma, corresponde, correspondeNomeOuTurma, decadas, iniciais, nomeCurto,
+  periodosDasFotos, rotuloDecada, separarDestaques, trechos,
 } from './regras';
 import type { Foto, Sala } from './tipos';
 
@@ -79,5 +80,26 @@ describe('separarDestaques', () => {
 
   it('texto vazio não quebra', () => {
     expect(separarDestaques('')).toEqual([{ texto: '', destaque: false }]);
+  });
+});
+
+describe('busca pela turma', () => {
+  it('chave da turma igual à do servidor', () => {
+    expect(chaveTurma('3º A')).toBe('3a');
+    expect(chaveTurma('3o a')).toBe('3a');
+    expect(chaveTurma('8ª série')).toBe('8serie');
+  });
+  it('número ou "turma" no começo procuram a turma', () => {
+    expect(buscaDeTurma('301')).toEqual({ chave: '301', so: false });
+    expect(buscaDeTurma('turma mmav')).toEqual({ chave: 'mmav', so: true });
+    expect(buscaDeTurma('silva')).toBeNull();
+    expect(buscaDeTurma('')).toBeNull();
+  });
+  it('nome ou começo da turma', () => {
+    expect(correspondeNomeOuTurma('Ana Lima', '301', '30')).toBe(true);
+    expect(correspondeNomeOuTurma('Ana Lima', '301', 'ana')).toBe(true);
+    expect(correspondeNomeOuTurma('Ana Lima', '302', '301')).toBe(false);
+    expect(correspondeNomeOuTurma('Ana Lima', 'MMAV', 'mmav')).toBe(false);
+    expect(correspondeNomeOuTurma('Ana Lima', 'MMAV', 'turma mm')).toBe(true);
   });
 });

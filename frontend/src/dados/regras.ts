@@ -13,6 +13,29 @@ export function normalizar(texto: string): string {
 
 const palavras = (q: string) => normalizar(q).split(' ').filter(Boolean);
 
+/** "3º A", "3o a" e "3ª A" viram "3a": compara turmas escritas de jeitos diferentes (igual ao servidor). */
+export function chaveTurma(turma: string): string {
+  return normalizar(turma).replace(/[º°ª]/g, ' ').replace(/(\d)[oa]\s+(?=\S)/g, '$1 ').replace(/[^0-9a-z]/g, '');
+}
+
+/**
+ * A busca também acha a turma quando o texto tem número ("301", "8 série") ou começa por "turma"
+ * ("turma mmav"; aí só a turma conta). Devolve a chave a comparar com o começo da turma, ou null.
+ */
+export function buscaDeTurma(q: string): { chave: string; so: boolean } | null {
+  const texto = normalizar(q);
+  const so = /^turma\b/.test(texto);
+  const chave = chaveTurma(texto.replace(/^turma\b/, ''));
+  return chave && (so || /\d/.test(chave)) ? { chave, so } : null;
+}
+
+/** Nome com todas as palavras, ou turma que começa pelo que foi digitado (regra do servidor). */
+export function correspondeNomeOuTurma(nome: string, turma: string, q: string): boolean {
+  const t = buscaDeTurma(q);
+  const naTurma = !!t && chaveTurma(turma).startsWith(t.chave);
+  return t?.so ? naTurma : naTurma || corresponde(nome, q);
+}
+
 /** Cada palavra digitada precisa estar contida no nome ("joao sil" → João Pedro da Silva Sales). */
 export function corresponde(nome: string, q: string): boolean {
   const n = normalizar(nome);

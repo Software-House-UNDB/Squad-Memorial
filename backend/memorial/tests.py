@@ -178,6 +178,47 @@ class BuscaTests(Base):
         self.assertEqual([a["nome"] for a in r[1:]], sorted([a["nome"] for a in r[1:]], key=normalizar))
 
 
+class BuscaTurmaEColegasTests(Base):
+    def setUp(self):
+        super().setUp()
+        aluno("Ana Lima", 1990, "301")
+        aluno("Bruno Costa", 1990, "302")
+        aluno("Carla Dias", 1990, "8ª série")
+        aluno("Davi Rocha", 1990, "MMAV")
+
+    def nomes(self, **params):
+        return sorted(a["nome"] for a in self.get("/api/memorial/alunos/", **params).json()["resultados"])
+
+    def test_busca_pela_turma(self):
+        self.assertEqual(self.nomes(q="301"), ["Ana Lima"])
+        self.assertEqual(self.nomes(q="30"), ["Ana Lima", "Bruno Costa"])  # começo da turma
+        self.assertEqual(self.nomes(q="turma 302"), ["Bruno Costa"])
+        self.assertEqual(self.nomes(q="8 serie"), ["Carla Dias"])
+        self.assertEqual(self.nomes(q="8ª série"), ["Carla Dias"])
+        self.assertEqual(self.nomes(q="turma mmav"), ["Davi Rocha"])  # turma só de letras: com "turma" antes
+        self.assertEqual(self.nomes(q="mmav"), [])  # sem "turma", letras procuram só no nome
+        self.assertEqual(self.nomes(q="ana"), ["Ana Lima"])
+        self.assertEqual(self.nomes(q="301", ano=1991), [])
+
+    def test_todos_os_colegas_da_turma_em_paginas(self):
+        alvo = aluno("Zeca Alvo", 1980, "3º A")
+        for i in range(30):
+            aluno(f"Colega {i:02d}", 1980, "3o a" if i % 2 else "3º A")
+        aluno("Outro Ano", 1981, "3º A")
+        aluno("Oculto", 1980, "3º A", status=Aluno.Status.OCULTO)
+        perfil = self.get(f"/api/memorial/alunos/{alvo.pk}/").json()
+        self.assertEqual((len(perfil["colegas"]), perfil["totalColegas"]), (4, 30))
+        p1 = self.get(f"/api/memorial/alunos/{alvo.pk}/colegas/").json()
+        p2 = self.get(f"/api/memorial/alunos/{alvo.pk}/colegas/", pagina=2).json()
+        self.assertEqual((p1["total"], p1["paginas"], len(p1["resultados"]), len(p2["resultados"])), (30, 2, 24, 6))
+        nomes = {c["nome"] for c in p1["resultados"] + p2["resultados"]}
+        self.assertEqual(len(nomes), 30)
+        self.assertNotIn("Zeca Alvo", nomes)
+        self.assertNotIn("email", str(p1))
+        oculto = Aluno.objects.get(nome="Oculto")
+        self.assertEqual(self.get(f"/api/memorial/alunos/{oculto.pk}/colegas/").status_code, 404)
+
+
 class PrivacidadeTests(Base):
     def setUp(self):
         super().setUp()

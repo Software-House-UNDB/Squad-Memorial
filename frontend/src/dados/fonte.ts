@@ -7,8 +7,8 @@ import { fonteDemo } from './demo';
 import { ErroHttp } from './erro';
 import { empacotar, normalizarRede } from './redes';
 import type {
-  AlunoPerfil, ConfigCheckin, DadosCheckin, ErrosCheckin, FiltroAlunos, Fonte, PaginaAlunos, ResultadoCheckin,
-  RespostaSala,
+  AlunoPerfil, ConfigCheckin, DadosCheckin, ErrosCheckin, FiltroAlunos, Fonte, PaginaAlunos, PaginaColegas,
+  ResultadoCheckin, RespostaSala,
 } from './tipos';
 
 async function buscar<T>(caminho: string, limiteMs = 10_000): Promise<T> {
@@ -38,6 +38,8 @@ const fonteServidor: Fonte = {
   versao: async (n) => (await buscar<{ versao: string }>(`/api/memorial/versao/?sala=${n}`, 5_000)).versao,
   alunos: (f) => buscar<PaginaAlunos>(`/api/memorial/alunos/${parametrosAlunos(f)}`, 8_000),
   aluno: (id) => buscar<AlunoPerfil>(`/api/memorial/alunos/${encodeURIComponent(String(id))}/`, 8_000),
+  colegas: (id, pagina) =>
+    buscar<PaginaColegas>(`/api/memorial/alunos/${encodeURIComponent(String(id))}/colegas/?pagina=${pagina}`, 8_000),
   configCheckin: () => buscar<ConfigCheckin>('/api/memorial/checkin/', 10_000),
   checkinDireto: (d) => enviarCheckin(d, { fotos: true, esperado: 201 }, 60_000),
   pedirCodigo: (d) => enviarCheckin(d, { fotos: false, esperado: 202 }, 30_000),

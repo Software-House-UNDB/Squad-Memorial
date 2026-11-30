@@ -172,6 +172,9 @@ export interface PaginaAlunos {
   resultados: AlunoResumo[];
 }
 
+/** Uma página dos colegas de turma de um ex-aluno ("Ver mais colegas" no perfil). */
+export type PaginaColegas = Omit<PaginaAlunos, 'anos'>;
+
 // ---------------------------------------------------------------- check-in
 
 export interface ConfigCheckin {
@@ -218,6 +221,8 @@ export interface Fonte {
   versao(numero: number): Promise<string>;
   alunos(filtro: FiltroAlunos): Promise<PaginaAlunos>;
   aluno(id: number | string): Promise<AlunoPerfil>;
+  /** Colegas de turma (mesmo ano e turma) de um ex-aluno, em páginas. */
+  colegas(id: number | string, pagina: number): Promise<PaginaColegas>;
   configCheckin(): Promise<ConfigCheckin>;
   /** Check-in direto (confirmacaoEmail false): grava no primeiro envio, com as fotos. */
   checkinDireto(dados: DadosCheckin): Promise<ResultadoCheckin>;

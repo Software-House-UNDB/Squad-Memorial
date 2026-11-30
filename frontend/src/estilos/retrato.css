@@ -95,6 +95,9 @@
 .palco--retrato .tt-sin { flex: 1 1 100%; }
 .palco--retrato .tt-sel { flex: 1; width: auto; }
 .palco--retrato .tt-chips { flex-wrap: wrap; row-gap: 10px; }
+.palco--retrato .tt-anos { max-height: 980px; padding: 20px 18px 16px; }
+.palco--retrato .tt-anos__decada { grid-template-columns: 1fr; gap: 6px; }
+.palco--retrato .tt-anos__ano { height: 60px; font-size: 18px; border-radius: 12px; }
 .palco--retrato .tt-pessoas { grid-template-columns: repeat(2, 1fr); }
 /* palco mais baixo (tablet 3:4): a página de resultados rola dentro da lista em vez de passar do rodapé */
 .palco--retrato .tt-pessoas {
@@ -125,7 +128,7 @@
 .palco--retrato .fc-fotos { grid-template-columns: repeat(4, 1fr); }
 .palco--retrato .fc-fotos--geral { grid-template-columns: repeat(6, 1fr); }
 .palco--retrato .fc-foto__img, .palco--retrato .fc-fotos--geral .fc-foto__img { height: 150px; }
-.palco--retrato .fc-colegas { grid-template-columns: repeat(2, 1fr); }
+.palco--retrato .fc-colegas { grid-template-columns: repeat(2, 1fr); max-height: 760px; }
 .palco--retrato .tt-sobre { flex-direction: column; }
 .palco--retrato .tt-sobre > .fcard { width: auto; align-self: stretch; }
 .palco--retrato .tt-sobre__dir { align-self: stretch; }

@@ -63,8 +63,8 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
       ? <><b>Os vídeos deste espaço</b> estão sendo preparados</>
       : <><b>Toque em um vídeo</b> para assistir em tela cheia</>,
     colegas: naBusca
-      ? <><b>Busca sem acento e por parte do nome</b> · ex.: “joao sil” encontra João Pedro da Silva Sales</>
-      : <>Mostra só o que a pessoa autorizou no check-in · <b>o e-mail nunca aparece</b></>,
+      ? <><b>Busque por parte do nome ou pela turma</b> · ex.: “joao sil” ou “301”</>
+      : <><b>Toque em um colega</b> para ver o perfil dele</>,
   };
 
   const ov = st.overlay;
