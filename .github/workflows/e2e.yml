@@ -27,6 +27,9 @@ jobs:
       # o código de confirmação do check-in sai no log do Django, de onde o teste o lê
       EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
       PYTHONUNBUFFERED: "1"
+      # os testes fazem vários check-ins seguidos do mesmo IP (duas telas, dois modos, visitante);
+      # o limite de produção (10/min) continua o padrão fora daqui
+      CHECKIN_LIMITE_MINUTO: 60/min
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
