@@ -334,7 +334,11 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
       </fieldset>
       {folha && <FolhaRedes aoEscolher={fecharFolha} aoFechar={() => fecharFolha()} />}
 
-      <Campo rotulo={`Fotos da sua época (opcional, até ${MAX_FOTOS})`} erro={erros.fotos} ajuda="Aparecem no seu perfil depois da aprovação da equipe.">
+      <Campo
+        rotulo={d.visitante ? `Fotos da visita (opcional, até ${MAX_FOTOS})` : `Fotos da sua época (opcional, até ${MAX_FOTOS})`}
+        erro={erros.fotos}
+        ajuda={d.visitante ? 'Ficam com a equipe do Memorial.' : 'Aparecem no seu perfil depois da aprovação da equipe.'}
+      >
         {(id, desc) => (
           <div className="ck-fotos">
             {d.fotos.map((f, i) => (

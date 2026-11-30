@@ -399,6 +399,14 @@ class Aluno(Timestamped):
         super().save(*args, **kwargs)
 
     @property
+    def ano_e_turma(self):
+        """Para o painel: "1990 · Turma 301", "Visitante" ou o que houver."""
+        if self.visitante:
+            return "Visitante"
+        partes = [str(self.ano) if self.ano else "", f"Turma {self.turma}" if self.turma else ""]
+        return " · ".join(p for p in partes if p) or "Sem ano e turma"
+
+    @property
     def anos_ata(self):
         return sorted({h["ano"] for h in self.historico_ata if h.get("ano")})
 

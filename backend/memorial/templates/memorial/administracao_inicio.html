@@ -135,7 +135,7 @@
                 <span class="ultimos__inicial" aria-hidden="true">{{ a.nome|slice:":1" }}</span>
                 <span class="ultimos__quem">
                   {% if pode_alunos %}<a href="{% url 'gestao_editar' 'alunos' a.pk %}">{{ a.nome }}</a>{% else %}<strong>{{ a.nome }}</strong>{% endif %}
-                  <small>{{ a.ano }} · Turma {{ a.turma }}{% if a.qtd_fotos %} · {{ a.qtd_fotos }} foto{{ a.qtd_fotos|pluralize }}{% endif %}{% if a.da_ata %} · estava na ata{% endif %}</small>
+                  <small>{{ a.ano_e_turma }}{% if a.qtd_fotos %} · {{ a.qtd_fotos }} foto{{ a.qtd_fotos|pluralize }}{% endif %}{% if a.da_ata %} · estava na ata{% endif %}</small>
                 </span>
                 <time class="ultimos__quando num" datetime="{{ a.checkin_em|date:'c' }}">{{ a.checkin_em|date:"d/m H:i" }}</time>
               </li>
