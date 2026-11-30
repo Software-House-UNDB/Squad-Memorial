@@ -38,6 +38,21 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
   const filtrar = (f: Partial<EstadoTotem>) => mudar({ ...f, blocoBusca: 1 });
   const irParaBloco = (b: number) => mudar({ blocoBusca: b });
 
+  // Abrir o teclado esconde o título e sobe a barra de busca. Se isso acontecesse no toque (pointerdown),
+  // o "click" do mesmo toque caía no que ficou embaixo do dedo — o chip 2010–2019. Por isso o teclado só
+  // abre no click/foco, e por garantia os chips ignoram toques logo depois de o teclado abrir.
+  const tecladoAbertoEm = useRef(0);
+  const abrirTeclado = () => {
+    if (st.teclado) return;
+    tecladoAbertoEm.current = performance.now();
+    mudar({ teclado: true });
+  };
+  const toqueFantasma = () => performance.now() - tecladoAbertoEm.current < 450;
+  const filtrarDecada = (decada: EstadoTotem['decada']) => {
+    if (toqueFantasma()) return;
+    filtrar(decada ? { decada, ano: null } : { decada: null });
+  };
+
   // filtro ou bloco novo: a lista começa do topo
   // biome-ignore lint/correctness/useExhaustiveDependencies: os filtros são o gatilho
   useEffect(() => {
@@ -93,8 +108,8 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
             autoCorrect="off"
             spellCheck={false}
             inputMode={quiosque.tecladoNativo ? 'search' : 'none'}
-            onFocus={() => !st.teclado && mudar({ teclado: true })}
-            onPointerDown={() => !st.teclado && mudar({ teclado: true })}
+            onFocus={abrirTeclado}
+            onClick={abrirTeclado}
             onChange={(e) => digitar(e.target.value)}
           />
           {st.q && (
@@ -135,13 +150,13 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
 
       <div className="tt-chips" role="group" aria-label="Por década">
         <span>Por década</span>
-        <button type="button" className={['tt-chip', !st.decada && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={!st.decada} onClick={() => filtrar({ decada: null })}>
+        <button type="button" className={['tt-chip', !st.decada && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={!st.decada} onClick={() => filtrarDecada(null)}>
           Todos
         </button>
         {chips.map((d) => {
           const on = st.decada?.[0] === d[0] && st.decada?.[1] === d[1];
           return (
-            <button key={d[0]} type="button" className={['tt-chip num', on && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={on} onClick={() => filtrar({ decada: d, ano: null })}>
+            <button key={d[0]} type="button" className={['tt-chip num', on && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={on} onClick={() => filtrarDecada(d)}>
               {rotuloDecada(d)}
             </button>
           );

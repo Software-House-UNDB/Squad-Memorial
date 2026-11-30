@@ -118,26 +118,32 @@ export interface Periodo {
 /**
  * Agrupa as fotos em blocos de 5 anos a partir do ano inicial (1958 – 1962, 1963 – 1967, …),
  * com o último bloco terminando no ano atual. Só voltam os blocos que têm foto.
+ * Com `porDecada` (Sala 06), os blocos são as mesmas décadas dos chips da busca (1958 – 1969, 1970 – 1979, …).
  */
-export function periodosDasFotos(fotos: Foto[], anoInicial: number, anoAtual: number): Periodo[] {
-  const blocos = new Map<number, Foto[]>();
+export function periodosDasFotos(fotos: Foto[], anoInicial: number, anoAtual: number, porDecada = false): Periodo[] {
+  const faixas = porDecada ? decadas(anoInicial, anoAtual) : null;
+  const faixaDe = (ano: number): [number, number] => {
+    if (faixas?.length) {
+      return faixas.find(([, fim]) => ano <= fim) ?? faixas[faixas.length - 1];
+    }
+    const inicio = anoInicial + Math.floor((ano - anoInicial) / 5) * 5;
+    return [inicio, inicio + 4 > anoAtual && inicio <= anoAtual ? anoAtual : inicio + 4];
+  };
+  const blocos = new Map<number, { fim: number; fotos: Foto[] }>();
   for (const f of fotos) {
-    const inicio = anoInicial + Math.floor((f.ano - anoInicial) / 5) * 5;
-    const lista = blocos.get(inicio);
-    if (lista) lista.push(f);
-    else blocos.set(inicio, [f]);
+    const [inicio, fim] = faixaDe(f.ano);
+    const bloco = blocos.get(inicio);
+    if (bloco) bloco.fotos.push(f);
+    else blocos.set(inicio, { fim, fotos: [f] });
   }
   return [...blocos.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([inicio, lista]) => {
-      const fim = inicio + 4 > anoAtual && inicio <= anoAtual ? anoAtual : inicio + 4;
-      return {
-        inicio,
-        fim,
-        rotulo: fim === inicio ? String(inicio) : `${inicio} – ${fim}`,
-        fotos: [...lista].sort((a, b) => a.ano - b.ano),
-      };
-    });
+    .map(([inicio, { fim, fotos: lista }]) => ({
+      inicio,
+      fim,
+      rotulo: fim === inicio ? String(inicio) : `${inicio} – ${fim}`,
+      fotos: [...lista].sort((a, b) => a.ano - b.ano || a.id - b.id),
+    }));
 }
 
 // ---------------------------------------------------------------- décadas (busca da Sala 06)

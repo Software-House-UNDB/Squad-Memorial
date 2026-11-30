@@ -39,6 +39,13 @@ describe('períodos de 5 anos', () => {
     expect(p.map((x) => x.rotulo)).toEqual(['1958 – 1962', '1983 – 1987', '2023 – 2026']);
     expect(p[1].fotos.map((f) => f.ano)).toEqual([1983, 1985]);
   });
+
+  it('na Sala 06 agrupa por década, igual aos chips da busca', () => {
+    const p = periodosDasFotos([foto(1, 1985), foto(2, 1959), foto(3, 1962), foto(4, 2025), foto(5, 1980)], 1958, 2026, true);
+    expect(p.map((x) => x.rotulo)).toEqual(['1958 – 1969', '1980 – 1989', '2020 – 2026']);
+    expect(p[0].fotos.map((f) => f.ano)).toEqual([1959, 1962]);
+    expect(p[1].fotos.map((f) => f.ano)).toEqual([1980, 1985]);
+  });
 });
 
 describe('décadas', () => {
