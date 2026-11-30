@@ -45,6 +45,7 @@ from .serializers import (
     montar_config_checkin,
     montar_decada,
     montar_foto,
+    montar_foto_de_aluno,
     montar_sala,
     montar_video,
     registrar_checkin,
@@ -70,6 +71,11 @@ def alunos_visiveis():
     )
 
 
+def fotos_de_alunos():
+    """Fotos aprovadas de ex-alunos que aparecem na Sala 06 (os visitantes e os perfis ocultos ficam de fora)."""
+    return FotoAluno.objects.filter(status=FotoAluno.Status.APROVADA, aluno__in=alunos_visiveis())
+
+
 def calcular_versao(sala):
     """Hash que só muda quando algo desta sala (ou a configuração) muda, inclusive exclusões.
 
@@ -85,6 +91,9 @@ def calcular_versao(sala):
         partes.append(f"{modelo.__name__}:{agg['n']}:{agg['m']}")
     if sala.tipo == Sala.Tipo.FECHAMENTO:
         partes.append(f"demo:{Aluno.objects.filter(demonstrativo=True).count()}")
+        # aprovar/recusar/apagar uma foto, ou ocultar o perfil do dono, muda a aba Fotos da Sala 06
+        agg = fotos_de_alunos().aggregate(n=Count("id"), m=Max("atualizado_em"), a=Max("aluno__atualizado_em"))
+        partes.append(f"FotoAluno:{agg['n']}:{agg['m']}:{agg['a']}")
     return hashlib.sha1("|".join(partes).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
@@ -101,6 +110,10 @@ def sala(request, numero):
     )
     if s.tipo == Sala.Tipo.FECHAMENTO:
         demonstrativo = demonstrativo or alunos_visiveis().filter(demonstrativo=True).exists()
+        # as fotos enviadas no check-in (já aprovadas) entram junto com as da sala, separadas por década no totem
+        fotos_alunos = [montar_foto_de_aluno(f) for f in fotos_de_alunos().select_related("aluno").order_by("id")]
+    else:
+        fotos_alunos = []
     return Response({
         "versao": calcular_versao(s),
         "config": montar_config(ConfiguracaoMemorial.atual()),
@@ -108,7 +121,7 @@ def sala(request, numero):
         "demonstrativo": demonstrativo,
         "apresentacao": montar_apresentacao(apresentacao) if apresentacao else None,
         "decadas": [montar_decada(d) for d in decadas],
-        "fotos": [montar_foto(f) for f in fotos],
+        "fotos": [montar_foto(f) for f in fotos] + fotos_alunos,
         "videos": [montar_video(v) for v in videos],
     }, headers={"Cache-Control": "no-cache"})
 

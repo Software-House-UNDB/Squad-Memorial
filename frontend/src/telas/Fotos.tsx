@@ -10,6 +10,8 @@ import type { Periodo } from '../dados/regras';
 import type { Foto } from '../dados/tipos';
 
 interface Props {
+  /** Sala 06: os blocos são décadas (o rótulo da lista muda). */
+  porDecada?: boolean;
   periodos: Periodo[];
   periodo: Periodo | undefined;
   /** Foto (posição no período) que deve estar à vista: a última ampliada, ao voltar do overlay. */
@@ -44,7 +46,8 @@ function medir(grade: HTMLElement): Medidas & { altura: number } {
   return { colunas, linhas, passo: altura + gap, altura };
 }
 
-export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir }: Props) {
+export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir, porDecada = false }: Props) {
+  const nomePeriodos = porDecada ? 'Décadas' : 'Períodos de 5 anos';
   const lista = useRef<HTMLDivElement>(null);
   const grade = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Medidas>({ colunas: 4, linhas: 2, passo: 0 });
@@ -114,8 +117,8 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
 
   return (
     <div className="tt-fotos entra">
-      <nav className="tt-per tt-cartao" aria-label="Períodos de 5 anos">
-        <div className="tt-per__rot">PERÍODOS DE 5 ANOS</div>
+      <nav className="tt-per tt-cartao" aria-label={nomePeriodos}>
+        <div className="tt-per__rot">{nomePeriodos.toUpperCase()}</div>
         <div className="tt-per__lista rola" ref={lista}>
           {periodos.map((p) => (
             <button

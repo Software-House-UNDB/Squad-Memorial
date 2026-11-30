@@ -235,6 +235,29 @@ class PrivacidadeTests(Base):
         r = self.get("/api/memorial/alunos/", q="silva").json()
         self.assertEqual({a["nome"] for a in r["resultados"]}, {"Ana Visível Silva", "Eva Colega Silva"})
 
+    def test_fotos_aprovadas_entram_na_aba_fotos_da_sala_6(self):
+        FotoAluno.objects.create(aluno=self.oculto, imagem=png(), status=FotoAluno.Status.APROVADA)
+        visitante = aluno("Fábio Visitante", visitante=True)
+        FotoAluno.objects.create(aluno=visitante, imagem=png(), status=FotoAluno.Status.APROVADA)
+        FotoAluno.objects.create(aluno=self.colega, imagem=png(), ano=1979, status=FotoAluno.Status.APROVADA)
+        fotos = self.get("/api/memorial/sala/6/").json()["fotos"]
+        # só as aprovadas de perfis visíveis; id negativo; sem ano na foto vale o ano de formatura
+        self.assertEqual([f["legenda"] for f in fotos], ["aprovada", "Lembrança de Eva Colega Silva"])
+        self.assertTrue(all(f["id"] < 0 for f in fotos))
+        self.assertEqual([f["ano"] for f in fotos], [self.visivel.ano, 1979])
+        self.assertIn("Enviada por Ana Visível Silva", fotos[0]["credito"])
+        self.assertEqual(self.get("/api/memorial/sala/1/").json()["fotos"], [])
+
+    def test_aprovar_ou_ocultar_muda_a_versao_da_sala_6(self):
+        versao = lambda: self.get("/api/memorial/versao/", sala=6).json()["versao"]  # noqa: E731
+        v = versao()
+        FotoAluno.objects.filter(legenda="pendente").update(status=FotoAluno.Status.APROVADA)
+        self.assertNotEqual(versao(), v)
+        v = versao()
+        self.visivel.status = Aluno.Status.OCULTO
+        self.visivel.save()
+        self.assertNotEqual(versao(), v)
+
     def test_perfis_invisiveis_dao_404(self):
         for a in (self.pendente, self.oculto, self.sem_consentimento):
             self.assertEqual(self.get(f"/api/memorial/alunos/{a.pk}/").status_code, 404)

@@ -236,6 +236,22 @@ for (const [w, h] of TELAS) {
   });
 
   // ---------------------------------------------------------------- Sala 06 · aba Colegas
+  await verificar('Sala 06: fotos dos ex-alunos na aba Fotos, por década', async () => {
+    await abrir(p, 'sala=6');
+    await p.getByRole('tab', { name: /Fotos/ }).click();
+    confere((await p.locator('.tt-per__rot').innerText()) === 'DÉCADAS', 'a lista deveria se chamar Décadas');
+    const rotulos = await p.locator('.tt-per__lista button .num:not(small)').allInnerTexts();
+    confere(rotulos.length > 0 && rotulos.every((r) => /^\d{4} – \d{4}$/.test(r)), `rótulos: ${rotulos}`);
+    // décadas como os chips da busca: 1958 – 1969, depois 1970 – 1979 … (a última termina no ano atual)
+    confere(rotulos.slice(1).every((r) => r.slice(3, 4) === '0'), `não são décadas: ${rotulos}`);
+    // a foto que a Ana Beatriz (1998) enviou no check-in de exemplo fica nos anos 90
+    await p.locator('.tt-per__lista button', { hasText: '1990 – 1999' }).click();
+    await p.locator('.tt-galeria__grade .m-pol', { hasText: 'Turma do 3º A na escadaria' }).click();
+    await p.locator('.m-ov__leg em', { hasText: 'Enviada por Ana Beatriz Silva Moura' }).waitFor({ timeout: 5000 });
+    await p.locator('.m-ov__fechar').click();
+    await p.locator('.m-ov').waitFor({ state: 'detached' });
+  });
+
   await verificar('busca "joao sil" encontra João Pedro da Silva Sales', async () => {
     await abrir(p, 'sala=6');
     await p.getByRole('tab', { name: /Colegas/ }).click();
@@ -396,6 +412,37 @@ for (const [w, h] of TELAS) {
     await cel.context().close();
     const lista = await p.evaluate(async (q) => (await (await fetch(`/api/memorial/alunos/?q=${encodeURIComponent(q)}`)).json()).total, nome);
     confere(lista === 0, 'visitante não aparece na busca da Sala 06');
+  });
+
+  await verificar('tocar no campo de busca só abre o teclado (não filtra a década)', async () => {
+    for (const [tw, th] of [[1080, 1920], [1920, 1080]]) {
+      const tctx = await navegador.newContext({ ...CERT, viewport: { width: tw, height: th }, hasTouch: true });
+      const t = await novaPagina(tctx, `toque ${tw}`);
+      await abrir(t, 'sala=6');
+      await t.getByRole('tab', { name: /Colegas/ }).tap();
+      await resultados(t);
+      const caixa = await t.locator('input[type=search]').boundingBox();
+      const cdp = await tctx.newCDPSession(t);
+      const ponto = [{ x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: ponto });
+      await t.waitForTimeout(120);
+      // com o dedo ainda na tela nada pode se mexer: se o teclado abrisse aqui, a barra subiria e o fim do
+      // toque cairia nos chips de década (era o que filtrava 2010–2019 no totem em pé)
+      const durante = await t.locator('input[type=search]').boundingBox();
+      confere(Math.abs(durante.y - caixa.y) < 1 && !(await t.locator('.m-teclado').count()), `${tw}×${th}: a tela mudou no meio do toque`);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await t.locator('.m-teclado').waitFor();
+      await t.waitForTimeout(500);
+      const ativo = await t.locator('.tt-chip[aria-pressed=true]').innerText();
+      confere(ativo === 'Todos', `${tw}×${th}: o toque no campo filtrou "${ativo}"`);
+      confere((await t.locator('.tt-rs b').innerText()).includes('pessoas no Memorial'), `${tw}×${th}: resumo mudou`);
+      for (const c of 'JOAO') await t.locator(`.m-teclado [aria-label="${c}"]`).tap();
+      await t.locator('.tt-rs b', { hasText: /“joao”/i }).waitFor();
+      await resultados(t);
+      confere((await t.locator('.tt-pc', { hasText: 'João Pedro da Silva Sales' }).count()) === 1, `${tw}×${th}: busca por toque`);
+      await t.screenshot({ path: `${CAPTURAS}toque-${tw}x${th}-busca.png` });
+      await tctx.close();
+    }
   });
 
   await verificar('a API nunca devolve e-mail', async () => {

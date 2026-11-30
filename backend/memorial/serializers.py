@@ -70,6 +70,20 @@ def montar_foto(f):
     }
 
 
+def montar_foto_de_aluno(f):
+    """Foto aprovada de ex-aluno na aba Fotos da Sala 06, no mesmo formato das fotos da sala.
+
+    O id fica negativo para nunca coincidir com o de uma Foto da sala; sem ano na foto, vale o ano de formatura.
+    """
+    a = f.aluno
+    turma = f" · Turma {a.turma}" if a.turma else ""
+    return {
+        "id": -f.pk, "ano": f.ano or a.ano, "legenda": f.legenda or f"Lembrança de {a.nome}",
+        "credito": f"Enviada por {a.nome} ({a.ano}{turma})", "alt": f.legenda or f"Foto enviada por {a.nome}",
+        "src": _url(f.imagem), "miniatura": _url(f.miniatura), "largura": f.largura, "altura": f.altura,
+    }
+
+
 def montar_video(v):
     return {
         "id": v.pk, "titulo": v.titulo, "descricao": v.descricao, "tipo": v.tipo,

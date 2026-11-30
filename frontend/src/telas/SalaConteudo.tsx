@@ -38,8 +38,9 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
     return (f: Foto) => (icones.length ? icones[Math.abs(f.id) % icones.length] : 'image');
   }, [decadas]);
   const periodos = useMemo(
-    () => periodosDasFotos(dados.fotos, config.anoInicial, new Date().getFullYear()),
-    [dados.fotos, config.anoInicial],
+    // na Sala 06 as fotos (inclusive as enviadas pelos ex-alunos) ficam por década, como a busca de colegas
+    () => periodosDasFotos(dados.fotos, config.anoInicial, new Date().getFullYear(), sala.tipo === 'fechamento'),
+    [dados.fotos, config.anoInicial, sala.tipo],
   );
   const periodo = periodos.find((p) => p.inicio === st.periodo) ?? periodos[0];
   const videos = dados.videos;
@@ -129,6 +130,7 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
         <Fotos
           periodos={periodos}
           periodo={periodo}
+          porDecada={sala.tipo === 'fechamento'}
           fotoAVista={st.fotoAVista}
           icone={iconeDaFoto}
           aoPeriodo={(inicio) => mudar({ periodo: inicio, fotoAVista: 0 })}
