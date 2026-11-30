@@ -148,7 +148,7 @@ def _serie(qs, periodo):
 
 
 def _por_decada(qs):
-    linhas = qs.values("ano").annotate(n=Count("id")).values_list("ano", "n")
+    linhas = qs.filter(ano__isnull=False).values("ano").annotate(n=Count("id")).values_list("ano", "n")
     decadas = {}
     for ano, n in linhas:
         decadas[ano // 10 * 10] = decadas.get(ano // 10 * 10, 0) + n

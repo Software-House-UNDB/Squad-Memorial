@@ -197,8 +197,11 @@ export interface ConfigCheckin {
 
 export interface DadosCheckin {
   nome: string;
+  /** Opcionais: em branco, a pessoa fica fora da Sala 06 (lá tudo é por ano e turma). */
   ano: string;
   turma: string;
+  /** Não estudou no Dom Bosco: ano e turma são ignorados e a pessoa não aparece na Sala 06. */
+  visitante: boolean;
   email: string;
   /** Uma rede social por pessoa (opcional); `usuario` é só o usuário, sem endereço nem arroba. */
   rede: RedeId | '';

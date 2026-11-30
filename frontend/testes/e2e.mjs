@@ -374,6 +374,30 @@ for (const [w, h] of TELAS) {
     confere((await p.locator('.tt-pcard').innerText()).includes('tiktok.com/@e2e.teste'), 'rede social (TikTok) no perfil');
   });
 
+  await verificar('visitante faz check-in sem ano e turma e não entra na Sala 06', async () => {
+    const nome = `Visita E2E ${w === 1600 ? 'Palco' : 'Tela'} ${Date.now().toString(36).replace(/\d/g, '')}`;
+    const cel = await novaPagina(await navegador.newContext({ ...CERT, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), 'celular');
+    await cel.goto(`${ORIGEM}/check-in/`);
+    await cel.locator('[name=nome]').fill(nome);
+    await cel.locator('[name=visitante]').check();
+    confere((await cel.locator('[name=ano]').count()) === 0, 'visitante não deveria ver ano e turma');
+    const email = `e2e-visita-${Date.now()}@exemplo.invalid`;
+    await cel.locator('[name=email]').fill(email);
+    await cel.locator('[name=consentimento]').check();
+    const porEmail = await cel.evaluate(async () => (await (await fetch('/api/memorial/checkin/')).json()).confirmacaoEmail);
+    await cel.getByRole('button', { name: 'Fazer check-in' }).click();
+    if (porEmail) {
+      await cel.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor();
+      await cel.locator('[name=codigo]').fill(await codigoDoEmail(email));
+      await cel.getByRole('button', { name: 'Confirmar check-in' }).click();
+    }
+    await cel.getByText('Obrigado pela visita ao Memorial Dom Bosco!').waitFor();
+    await cel.screenshot({ path: `${CAPTURAS}${w}-checkin-visitante.png` });
+    await cel.context().close();
+    const lista = await p.evaluate(async (q) => (await (await fetch(`/api/memorial/alunos/?q=${encodeURIComponent(q)}`)).json()).total, nome);
+    confere(lista === 0, 'visitante não aparece na busca da Sala 06');
+  });
+
   await verificar('a API nunca devolve e-mail', async () => {
     // pelo fetch do próprio navegador: mesma origem, mesmo DNS e certificado que o totem usa
     const texto = (url) => p.evaluate(async (u) => (await fetch(u)).text(), url);

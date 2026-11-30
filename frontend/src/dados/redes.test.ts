@@ -106,7 +106,7 @@ describe('listas de redes', () => {
 });
 
 const BASE: DadosCheckin = {
-  nome: 'Maria Souza', ano: '1998', turma: '3º A', email: 'maria@exemplo.com',
+  nome: 'Maria Souza', ano: '1998', turma: '3º A', visitante: false, email: 'maria@exemplo.com',
   rede: '', usuario: '', consentimento: true, fotos: [], site: '',
 };
 const erros = (parcial: Partial<DadosCheckin> = {}) => validarCheckin({ ...BASE, ...parcial }, 1958, 2026);
@@ -117,9 +117,10 @@ describe('validarCheckin: turma e rede', () => {
     expect(erros({ rede: 'instagram', usuario: 'maria.souza' })).toEqual({});
   });
 
-  it('turma é obrigatória e vale como foi digitada', () => {
-    expect(erros({ turma: '  ' }).turma).toBe(MENSAGENS.turma);
-    expect(erros({ turma: '3º A' }).turma).toBeUndefined();
+  it('ano e turma são opcionais; visitante dispensa os dois', () => {
+    expect(erros({ turma: '  ', ano: '' })).toEqual({});
+    expect(erros({ ano: '1900' }).ano).toBe(MENSAGENS.ano);
+    expect(erros({ visitante: true, ano: '1900', turma: '' })).toEqual({});
   });
 
   it('usuário sem rede é erro; rede sem usuário é ignorada', () => {
@@ -153,7 +154,7 @@ describe('validarCheckin: turma e rede', () => {
   });
 
   it('o primeiro erro a receber o foco segue a ordem do formulário', () => {
-    const e = erros({ turma: '', email: 'x', usuario: 'maria' });
-    expect(ORDEM_CAMPOS.find((k) => e[k])).toBe('turma');
+    const e = erros({ ano: '1900', email: 'x', usuario: 'maria' });
+    expect(ORDEM_CAMPOS.find((k) => e[k])).toBe('ano');
   });
 });

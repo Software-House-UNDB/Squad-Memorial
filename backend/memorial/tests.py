@@ -500,8 +500,7 @@ class CheckinTests(Base):
     def test_validacoes_com_as_mensagens_do_prototipo(self):
         casos = {
             "nome": ({"nome": "Maria"}, "Escreva nome e sobrenome."),
-            "ano": ({"ano": ""}, "Escolha o ano em que estudou."),
-            "turma": ({"turma": "  "}, "Informe a turma, por exemplo 3º A."),
+            "ano": ({"ano": "abc"}, "Escolha o ano em que estudou."),
         }
         for campo, (dados, msg) in casos.items():
             r = self.checkin(**dados)
@@ -513,6 +512,33 @@ class CheckinTests(Base):
         self.assertIn("consentimento", self.checkin(consentimento="false").json()["erros"])
         self.assertIn("instagram", self.checkin(instagram="com espaço").json()["erros"])
         self.assertEqual(Aluno.objects.count(), 0)
+
+    def test_ano_e_turma_opcionais_e_visitante(self):
+        # ex-aluno que não lembra o ano: grava, mas não aparece na Sala 06 (lá tudo é por ano e turma)
+        r = self.checkin(ano="", turma="  ")
+        self.assertEqual(r.status_code, 201)
+        sem_ano = Aluno.objects.get()
+        self.assertEqual((sem_ano.ano, sem_ano.turma, sem_ano.visitante), (None, "", False))
+        # o mesmo e-mail não faz outro check-in sem ano (409 direto; por e-mail, o aviso "já fez" no lugar do código)
+        self.assertIn(self.checkin(ano="", turma="").status_code, (202, 409))
+        self.assertEqual(Aluno.objects.filter(email=EMAIL).count(), 1)
+        # visitante: ano e turma são ignorados mesmo se vierem
+        r = self.checkin(email="visita@exemplo.com", visitante="true", ano="1990", turma="3º A")
+        self.assertEqual(r.status_code, 201)
+        visita = Aluno.objects.get(email="visita@exemplo.com")
+        self.assertEqual((visita.ano, visita.turma, visita.visitante), (None, "", True))
+        self.assertEqual(str(visita), f"{visita.nome} (visitante)")
+        Aluno.objects.update(status=Aluno.Status.APROVADO)
+        busca = self.get("/api/memorial/alunos/").json()
+        self.assertEqual(busca["total"], 0)
+        self.assertEqual(self.get(f"/api/memorial/alunos/{visita.pk}/").status_code, 404)
+        # com ano continua igual
+        self.assertEqual(self.checkin(email="ex@exemplo.com", ano="1990", turma="3º A").status_code, 201)
+        self.assertEqual(self.get("/api/memorial/alunos/").json()["total"], 1)
+        # painel: números e lista de ex-alunos não quebram com ano vazio
+        self.client.force_login(User.objects.create_superuser("chefe", password="senha-longa-1"))
+        self.assertEqual(self.client.get("/administracao/?periodo=tudo").status_code, 200)
+        self.assertContains(self.client.get("/administracao/gerir/alunos/"), "Visitante")
 
     def test_campo_isca_finge_sucesso_e_nao_grava(self):
         r = self.checkin(site="http://spam.example")

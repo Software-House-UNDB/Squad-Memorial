@@ -337,8 +337,15 @@ class Aluno(Timestamped):
 
     nome = models.CharField(max_length=120)
     nome_busca = models.CharField(max_length=120, editable=False, db_index=True)
-    ano = models.PositiveSmallIntegerField("ano em que estudou", validators=[MinValueValidator(ANO_MINIMO)])
-    turma = models.CharField(max_length=30)
+    # Opcionais: visitante (quem não estudou na escola) e ex-aluno que não lembra o ano fazem check-in sem eles.
+    # Só aparece na Sala 06 quem tem ano e não é visitante (views.alunos_visiveis).
+    ano = models.PositiveSmallIntegerField(
+        "ano em que estudou", null=True, blank=True, validators=[MinValueValidator(ANO_MINIMO)],
+    )
+    turma = models.CharField(max_length=30, blank=True)
+    visitante = models.BooleanField(
+        default=False, help_text="Marcou no check-in que é visitante (não estudou no Dom Bosco). Não aparece na Sala 06.",
+    )
     turma_chave = models.CharField(max_length=30, editable=False, db_index=True)
     email = models.EmailField("e-mail", blank=True, help_text="Privado. Só aparece aqui no admin.")
     # Campos antigos, mantidos para o frontend antigo: são reescritos a partir de RedeSocial (redes.py).
@@ -377,7 +384,9 @@ class Aluno(Timestamped):
         ]
 
     def __str__(self):
-        return f"{self.nome} ({self.ano}, {self.turma})"
+        if self.visitante:
+            return f"{self.nome} (visitante)"
+        return f"{self.nome} ({self.ano or 'sem ano'}, {self.turma or 'sem turma'})"
 
     def save(self, *args, **kwargs):
         self.nome = re.sub(r"\s+", " ", self.nome or "").strip()
@@ -388,6 +397,14 @@ class Aluno(Timestamped):
         if _arquivo_mudou(self, "foto") and self.foto:
             self.foto, _, _ = gerar_versao_imagem(self.foto, 480)
         super().save(*args, **kwargs)
+
+    @property
+    def ano_e_turma(self):
+        """Para o painel: "1990 · Turma 301", "Visitante" ou o que houver."""
+        if self.visitante:
+            return "Visitante"
+        partes = [str(self.ano) if self.ano else "", f"Turma {self.turma}" if self.turma else ""]
+        return " · ".join(p for p in partes if p) or "Sem ano e turma"
 
     @property
     def anos_ata(self):

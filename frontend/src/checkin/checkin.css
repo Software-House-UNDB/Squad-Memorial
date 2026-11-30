@@ -210,3 +210,14 @@ button { font: inherit; cursor: pointer; }
 .ck-conf__acoes > button { flex: 1 1 12em; margin-top: 0; }
 .ck-conf__acoes > button:disabled { opacity: .55; }
 .ck-conf__nota { font-size: 14px; color: var(--suave); }
+
+/* "Sou visitante": quem não estudou no Dom Bosco também faz check-in (ano e turma somem) */
+.ck-visitante {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  background: var(--cartao, #fff); border: 1.5px solid var(--linha); transition: border-color .2s, background-color .2s;
+}
+.ck-visitante input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: var(--grafite); }
+.ck-visitante span { display: flex; flex-direction: column; line-height: 1.3; }
+.ck-visitante b { font-size: 17px; }
+.ck-visitante small { font-size: 15px; color: var(--suave, #5a5f62); }
+.ck-visitante.is-ativo { border-color: var(--dourado); background: var(--areia); }
