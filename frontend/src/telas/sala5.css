@@ -26,11 +26,45 @@
 .tt-sin__limpar:active { background: rgb(35 33 29 / .06); }
 .tt-sel { position: relative; width: 250px; height: 62px; padding: 6px 18px; display: flex; flex-direction: column; justify-content: center; }
 .tt-sel small { font-size: var(--t-micro); letter-spacing: .18em; font-weight: 700; color: var(--dourado-texto); line-height: 1.2; }
-.tt-sel select {
-  appearance: none; border: 0; background: transparent; outline: none; width: 100%;
-  font: 600 var(--t-botao) var(--sans); color: var(--grafite); cursor: pointer; padding-right: 30px;
+.tt-sel { text-align: left; transition: border-color var(--dur) var(--curva), transform var(--dur) var(--curva); }
+.tt-sel:active { transform: scale(.98); }
+.tt-sel.is-escolhido, .tt-sel.is-aberto { border: 1.5px solid var(--dourado); }
+.tt-sel__valor { font: 600 var(--t-botao) var(--sans); color: var(--grafite); padding-right: 30px; white-space: nowrap; }
+.tt-sel__seta { position: absolute; right: 16px; top: 20px; pointer-events: none; color: var(--grafite); transition: transform .35s var(--curva); }
+.tt-sel.is-aberto .tt-sel__seta { transform: rotate(180deg); }
+
+/* ---------- escolha do ano: grade por década, cada ano na sua coluna ---------- */
+.tt-sbar { position: relative; }
+.tt-sbar--anos { z-index: 20; }
+.tt-anos__fundo { position: fixed; inset: 0; z-index: 1; background: rgb(35 33 29 / .28); animation: anos-fundo .3s var(--curva) both; }
+@keyframes anos-fundo { from { opacity: 0; } }
+.tt-anos {
+  position: absolute; top: calc(100% + 12px); left: 0; right: 0; z-index: 2;
+  display: flex; flex-direction: column; max-height: 540px; padding: 18px 22px 14px;
+  border: 1.5px solid rgb(194 154 69 / .45); box-shadow: 0 30px 60px -24px rgb(35 33 29 / .45), 0 2px 6px rgb(35 33 29 / .06);
+  transform-origin: top center; animation: anos-abre .45s cubic-bezier(.32, .72, 0, 1) both;
 }
-.tt-sel__seta { position: absolute; right: 16px; top: 20px; pointer-events: none; color: var(--grafite); }
+@keyframes anos-abre { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
+.tt-anos__cab { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
+.tt-anos__cab > div { flex: 1; min-width: 0; }
+.tt-anos__cab small { font-size: var(--t-micro); letter-spacing: .18em; font-weight: 700; color: var(--dourado-texto); }
+.tt-anos__cab h3 { margin: 2px 0 0; font-size: 28px; font-weight: 600; color: var(--grafite); }
+.tt-anos__fechar { width: var(--toque); height: var(--toque); border-radius: 50%; display: grid; place-items: center; color: var(--suave); }
+.tt-anos__fechar:active { background: rgb(35 33 29 / .06); }
+.tt-anos__decadas { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding-top: 6px; }
+.tt-anos__decada { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 14px; padding: 5px 0; }
+.tt-anos__decada + .tt-anos__decada { border-top: 1px dashed rgb(194 154 69 / .25); }
+.tt-anos__rot { font-size: 26px; font-weight: 600; color: var(--dourado-texto); }
+.tt-anos__grade { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; }
+.tt-anos__ano {
+  height: 50px; border-radius: 14px; display: grid; place-items: center;
+  font: 600 20px var(--sans); color: var(--grafite); background: var(--toque-claro, #faf6ec); border: 1px solid rgb(194 154 69 / .22);
+  transition: transform .2s var(--curva), background-color .2s var(--curva);
+}
+.tt-anos__ano:active { transform: scale(.95); background: var(--dourado-fundo); }
+.tt-anos__ano.is-ativo { background: var(--grafite); border-color: var(--grafite); color: var(--marfim); }
+.tt-anos__ano--vazio { background: transparent; border-style: dashed; border-color: rgb(35 33 29 / .08); color: rgb(35 33 29 / .2); font-weight: 500; }
+.tt-anos__vazio { margin: 24px 0; text-align: center; color: var(--suave); }
 
 .tt-chips { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .tt-chips > span { font-size: var(--t-apoio); color: var(--suave-2); margin-right: 4px; }
@@ -87,6 +121,8 @@
 .m-tecla:active { background: var(--dourado); color: var(--grafite); }
 .m-tecla--acao { min-width: 170px; font-size: var(--t-botao); }
 .m-tecla--espaco { min-width: 420px; font-size: var(--t-botao); font-weight: 500; color: var(--suave-escuro); }
+.m-teclado__linha--num .m-tecla { height: 50px; font-size: 21px; background: rgb(246 248 248 / .04); }
+.m-teclado__linha--num .m-tecla:active { background: var(--dourado); color: var(--grafite); }
 .m-tecla--pronto { min-width: 170px; font-size: var(--t-botao); background: var(--dourado-claro); color: var(--grafite); }
 
 /* ---------- perfil (rede social) ---------- */
@@ -223,7 +259,21 @@
 .fc-mini { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 4px; border-radius: 10px; }
 .fc-mini:active { background: var(--toque-suave); }
 .fc-mini__nome { font-size: var(--t-micro); font-weight: 600; line-height: 1.25; text-align: center; color: var(--grafite); overflow-wrap: anywhere; }
-.fc-colegas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.fc-colegas {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  /* turma inteira ("Ver mais colegas"): a lista rola dentro do cartão, três linhas à vista */
+  max-height: 276px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2px 4px 2px 0;
+}
+.fc-vermais { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linha); }
+.fc-vermais > span { font-size: var(--t-micro); color: var(--suave); }
+.fc-vermais__btn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 12px; min-height: var(--toque); padding: 6px 6px 6px 22px;
+  border-radius: var(--raio-pilula); background: var(--grafite); color: var(--marfim); font-size: var(--t-botao); font-weight: 600;
+  transition: transform .25s cubic-bezier(.32, .72, 0, 1), opacity .2s var(--curva);
+}
+.fc-vermais__btn:active { transform: scale(.97); }
+.fc-vermais__btn:disabled { opacity: .7; }
+.fc-vermais__seta { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgb(246 248 248 / .14); }
 .fc-colega {
   display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 72px; padding: 12px 14px;
   border: 1px solid var(--linha); border-radius: 12px; background: var(--cartao); text-align: left;

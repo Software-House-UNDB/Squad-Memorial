@@ -6,6 +6,7 @@ campo isca e verificação das imagens. Nenhuma resposta inclui e-mail, IP ou co
 
 import hashlib
 import math
+import re
 from datetime import timedelta
 
 from django.db.models import Case, Count, DateTimeField, F, Max, Q, When
@@ -31,6 +32,7 @@ from .models import (
     FotoAluno,
     Sala,
     Video,
+    chave_turma,
     normalizar,
 )
 from .serializers import (
@@ -50,6 +52,7 @@ from .serializers import (
 
 POR_PAGINA = 12
 COLEGAS_NO_PERFIL = 4  # o perfil mostra até 4; o total vai em totalColegas
+COLEGAS_POR_PAGINA = 24  # "ver mais colegas" no perfil
 MAX_FOTOS_CHECKIN = 3
 SEM_CACHE = {"Cache-Control": "no-store"}
 
@@ -138,13 +141,12 @@ def _ordenar(qs):
 def alunos(request):
     """Busca do diretório: ?q=joao sil&ano=1998&decada=1990-1999&pagina=1.
 
-    Cada palavra de `q` precisa estar no nome (sem acento e sem diferença de maiúsculas).
+    Cada palavra de `q` precisa estar no nome (sem acento e sem diferença de maiúsculas). Com número ("301",
+    "8 serie") ou começando por "turma" ("turma mmav"), `q` também encontra a turma.
     """
     p = request.query_params
     base = alunos_visiveis()
-    qs = base
-    for palavra in normalizar(p.get("q", "")).split():
-        qs = qs.filter(nome_busca__contains=palavra)
+    qs = base.filter(_busca_nome_ou_turma(p.get("q", "")))
     ano = _inteiro(p.get("ano"))
     if ano:
         qs = qs.filter(ano=ano)
@@ -164,6 +166,37 @@ def alunos(request):
         "porPagina": POR_PAGINA,
         "anos": list(base.order_by("ano").values_list("ano", flat=True).distinct()),
         "resultados": [montar_aluno_resumo(a) for a in resultados],
+    }, headers=SEM_CACHE)
+
+
+def _busca_nome_ou_turma(q):
+    """Filtro da busca: o nome tem todas as palavras, ou (se parece turma) a turma começa pelo que foi digitado."""
+    texto = normalizar(q)
+    filtro = Q()
+    for palavra in texto.split():
+        filtro &= Q(nome_busca__contains=palavra)
+    pede_turma = re.match(r"turma\b", texto)
+    chave = chave_turma(re.sub(r"^turma\b", "", texto))
+    if chave and (pede_turma or re.search(r"\d", chave)):
+        filtro = Q(turma_chave__startswith=chave) if pede_turma else filtro | Q(turma_chave__startswith=chave)
+    return filtro
+
+
+@api_view(["GET"])
+def colegas(request, pk):
+    """Todos os colegas de turma (mesmo ano e mesma turma) de um ex-aluno, em páginas: ?pagina=2."""
+    a = get_object_or_404(alunos_visiveis(), pk=pk)
+    qs = alunos_visiveis().filter(ano=a.ano, turma_chave=a.turma_chave).exclude(pk=a.pk)
+    total = qs.count()
+    paginas = max(1, math.ceil(total / COLEGAS_POR_PAGINA))
+    pagina = min(max(1, _inteiro(request.query_params.get("pagina"), 1)), paginas)
+    inicio = (pagina - 1) * COLEGAS_POR_PAGINA
+    return Response({
+        "total": total,
+        "pagina": pagina,
+        "paginas": paginas,
+        "porPagina": COLEGAS_POR_PAGINA,
+        "resultados": [montar_aluno_resumo(c) for c in _ordenar(qs)[inicio:inicio + COLEGAS_POR_PAGINA]],
     }, headers=SEM_CACHE)
 
 

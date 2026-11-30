@@ -251,7 +251,12 @@ for (const [w, h] of TELAS) {
 
   await verificar('filtros de ano e década', async () => {
     await p.getByRole('button', { name: 'Limpar busca' }).click();
-    await p.locator('select[aria-label="Filtrar por ano"]').selectOption('1998');
+    // o ano abre uma grade por década (toque), no lugar da lista do sistema
+    await p.locator('.tt-sel').click();
+    await p.locator('.tt-anos').waitFor();
+    confere((await p.locator('.tt-anos__ano--vazio').count()) > 0, 'anos sem ninguém deveriam aparecer apagados');
+    await p.locator('button.tt-anos__ano', { hasText: '1998' }).click();
+    await p.locator('.tt-anos').waitFor({ state: 'detached' });
     await p.locator('.tt-rs b', { hasText: '· 1998' }).waitFor();
     await resultados(p);
     const metas = await p.locator('.tt-pc__meta').allInnerTexts();
@@ -259,7 +264,7 @@ for (const [w, h] of TELAS) {
     await p.getByRole('button', { name: '1980–1989' }).click();
     await p.locator('.tt-rs b', { hasText: '· 1980–1989' }).waitFor();
     await resultados(p);
-    confere((await p.locator('select[aria-label="Filtrar por ano"]').inputValue()) === '', 'escolher a década deveria zerar o ano');
+    confere((await p.locator('.tt-sel__valor').innerText()) === 'Qualquer ano', 'escolher a década deveria zerar o ano');
     const anos = (await p.locator('.tt-pc__meta').allInnerTexts()).map((m) => Number(m.slice(0, 4)));
     confere(anos.length === 2 && anos.every((a) => a >= 1980 && a <= 1989), `década: ${anos}`);
     await p.getByRole('button', { name: 'Todos' }).click();
@@ -268,12 +273,26 @@ for (const [w, h] of TELAS) {
     confere(await p.locator('.tt-rs__pag').isVisible(), 'mais de 12 resultados devem paginar');
   });
 
+  await verificar('busca pela turma com o teclado do totem', async () => {
+    await digitar(p, '3a');
+    await p.locator('.tt-rs b', { hasText: 'no nome ou na turma' }).waitFor();
+    await resultados(p);
+    const metas = await p.locator('.tt-pc__meta').allInnerTexts();
+    confere(metas.length >= 5 && metas.every((m) => m.includes('Turma 3º A')), `turma 3º A: ${metas}`);
+    confere((await p.locator('.tt-pc__meta mark').count()) > 0, 'realce da turma');
+    await p.getByRole('button', { name: 'Pronto' }).click();
+    await p.getByRole('button', { name: 'Limpar busca' }).click();
+    await p.locator('.tt-rs b', { hasText: 'pessoas no Memorial' }).waitFor();
+  });
+
   await verificar('perfil, colega da mesma turma e volta', async () => {
     await p.locator('.tt-pc', { hasText: 'Ana Beatriz Silva Moura' }).click();
     await p.locator('.tt-pid__nome', { hasText: 'Ana Beatriz Silva Moura' }).waitFor();
     confere((await p.locator('.tt-pgeral .fc-foto').count()) === 3, '3 fotos aprovadas');
     confere((await p.locator('.tt-pcard').innerText()).includes('instagram.com/anabeatriz.moura'), 'rede social');
     await foto('perfil');
+    const texto = await p.locator('.tt-perfil').innerText();
+    confere(!/E-mail oculto|Nenhuma foto aprovada|Nenhuma rede social|Privacidade/.test(texto), 'avisos antigos no perfil');
     await p.getByRole('tab', { name: /^Colegas/ }).last().click();
     await p.locator('.fc-colega', { hasText: 'Juliana Silva Pinheiro' }).click();
     await p.locator('.tt-pid__nome', { hasText: 'Juliana Silva Pinheiro' }).waitFor();
