@@ -3,7 +3,7 @@
  * e década. Ano e década se combinam: escolher um ano zera a década, e vice-versa. A lista rola e
  * carrega mais sozinha, em blocos de 240 pessoas; no fim de cada bloco, a tela oferece o próximo.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../componentes/Avatar';
 import { Icone } from '../componentes/Icone';
 import { TecladoVirtual } from '../componentes/TecladoVirtual';
@@ -40,16 +40,18 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
 
   // Abrir o teclado esconde o título e sobe a barra de busca. Se isso acontecesse no toque (pointerdown),
   // o "click" do mesmo toque caía no que ficou embaixo do dedo — o chip 2010–2019. Por isso o teclado só
-  // abre no click/foco, e por garantia os chips ignoram toques logo depois de o teclado abrir.
-  const tecladoAbertoEm = useRef(0);
-  const abrirTeclado = () => {
-    if (st.teclado) return;
-    tecladoAbertoEm.current = performance.now();
-    mudar({ teclado: true });
+  // abre no click/foco, e por garantia um chip ignora o click de um toque que começou no campo.
+  const toqueComecouNoCampo = useRef(false);
+  const abrirTeclado = () => !st.teclado && mudar({ teclado: true });
+  const chipTocado = () => {
+    toqueComecouNoCampo.current = false;
   };
-  const toqueFantasma = () => performance.now() - tecladoAbertoEm.current < 450;
-  const filtrarDecada = (decada: EstadoTotem['decada']) => {
-    if (toqueFantasma()) return;
+  const filtrarDecada = (e: MouseEvent, decada: EstadoTotem['decada']) => {
+    // e.detail 0: ativado pelo teclado físico (Enter/espaço), nunca é fantasma
+    if (toqueComecouNoCampo.current && e.detail !== 0) {
+      toqueComecouNoCampo.current = false;
+      return;
+    }
     filtrar(decada ? { decada, ano: null } : { decada: null });
   };
 
@@ -108,8 +110,14 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
             autoCorrect="off"
             spellCheck={false}
             inputMode={quiosque.tecladoNativo ? 'search' : 'none'}
+            onPointerDown={() => {
+              toqueComecouNoCampo.current = true;
+            }}
             onFocus={abrirTeclado}
-            onClick={abrirTeclado}
+            onClick={() => {
+              toqueComecouNoCampo.current = false;
+              abrirTeclado();
+            }}
             onChange={(e) => digitar(e.target.value)}
           />
           {st.q && (
@@ -150,13 +158,13 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
 
       <div className="tt-chips" role="group" aria-label="Por década">
         <span>Por década</span>
-        <button type="button" className={['tt-chip', !st.decada && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={!st.decada} onClick={() => filtrarDecada(null)}>
+        <button type="button" className={['tt-chip', !st.decada && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={!st.decada} onPointerDown={chipTocado} onClick={(e) => filtrarDecada(e, null)}>
           Todos
         </button>
         {chips.map((d) => {
           const on = st.decada?.[0] === d[0] && st.decada?.[1] === d[1];
           return (
-            <button key={d[0]} type="button" className={['tt-chip num', on && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={on} onClick={() => filtrarDecada(d)}>
+            <button key={d[0]} type="button" className={['tt-chip num', on && 'is-ativo'].filter(Boolean).join(' ')} aria-pressed={on} onPointerDown={chipTocado} onClick={(e) => filtrarDecada(e, d)}>
               {rotuloDecada(d)}
             </button>
           );
