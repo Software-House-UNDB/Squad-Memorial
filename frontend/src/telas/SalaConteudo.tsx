@@ -47,7 +47,7 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
 
   // busca de ex-alunos: só consulta o servidor quando a aba Colegas está na busca
   const busca = useAlunos(
-    { q: st.q, ano: st.ano, decada: st.decada, pagina: st.paginaBusca },
+    { q: st.q, ano: st.ano, decada: st.decada, bloco: st.blocoBusca },
     naBusca && st.overlay === null,
   );
   // perfil aberto: carregado aqui (e não no Perfil) para a foto ampliada também enxergar as fotos dele

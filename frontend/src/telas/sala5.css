@@ -1,7 +1,7 @@
 /* Sala 06, aba Colegas (palco 1600 × 900): busca, teclado virtual, perfil e overlay do check-in. */
 
 /* ---------- busca ---------- */
-.tt-busca { position: relative; height: 100%; }
+.tt-busca { position: relative; height: 100%; display: flex; flex-direction: column; }
 .tt-ck-btn {
   flex: none; white-space: nowrap;
   display: flex; align-items: center; gap: 10px;
@@ -81,9 +81,15 @@
 .tt-rs__dica, .tt-rs__pag { margin-left: auto; }
 .tt-rs__pag { display: flex; align-items: center; gap: 12px; }
 
-.tt-pessoas { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 86px; gap: 14px; margin-top: 10px; transition: opacity var(--dur) var(--curva); }
+/* a lista ocupa a altura que sobra e rola (dedo, mouse ou roda); mais pessoas entram ao chegar perto do fim */
+.tt-pessoas {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 14px;
+  /* embaixo, espaço para o botão de voltar ao topo não cobrir o fim da lista */
+  margin: 10px -6px -6px; padding: 2px 6px 92px; transition: opacity var(--dur) var(--curva);
+}
 .tt-pessoas.is-defasada { opacity: .55; }
-.tt-pc { display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-width: 0; text-align: left; transition: border-color var(--dur) var(--curva), transform var(--dur) var(--curva); }
+.tt-pc { min-height: 86px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; min-width: 0; text-align: left; transition: border-color var(--dur) var(--curva), transform var(--dur) var(--curva); }
 .tt-pc:active { border-color: var(--dourado); transform: scale(.98); }
 .tt-pc__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tt-pc__nome {
@@ -96,6 +102,41 @@
   display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px; vertical-align: 3px;
   font: 700 var(--t-micro)/1.3 var(--sans); letter-spacing: .12em; color: var(--dourado-texto); background: var(--dourado-fundo);
 }
+.tt-pessoas__fim { grid-column: 1 / -1; height: 1px; margin-top: -14px; align-self: start; }
+.tt-carregando { grid-column: 1 / -1; margin: 0; text-align: center; font-size: var(--t-apoio); color: var(--suave-2); }
+
+/* fim de um bloco de 240: a dica de buscar e o botão do próximo bloco */
+.tt-bloco {
+  grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px;
+  margin-top: 6px; padding: 22px 26px; border-radius: 20px;
+  background: linear-gradient(135deg, #fbf6ea, #f4e8cb); border: 1px solid rgb(194 154 69 / .35);
+  animation: bloco-entra .5s cubic-bezier(.32, .72, 0, 1) both;
+}
+@keyframes bloco-entra { from { opacity: 0; transform: translateY(12px); } }
+.tt-bloco--topo { margin: 0; padding: 8px 10px 8px 22px; animation: none; border-radius: var(--raio-pilula); }
+.tt-bloco--topo > span { flex: 1; font-size: var(--t-apoio); font-weight: 600; color: var(--dourado-texto); }
+.tt-bloco__msg { flex: 1 1 380px; margin: 0; font-size: var(--t-texto); line-height: 1.35; color: var(--grafite); }
+.tt-bloco__msg b { font-family: var(--serif); font-size: 1.25em; font-weight: 600; }
+.tt-bloco__acoes { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+.tt-bloco__btn {
+  display: inline-flex; align-items: center; gap: 12px; min-height: var(--toque); padding: 6px 6px 6px 22px;
+  border-radius: var(--raio-pilula); background: var(--grafite); color: var(--marfim); font-size: var(--t-botao); font-weight: 600;
+  transition: transform .25s cubic-bezier(.32, .72, 0, 1);
+}
+.tt-bloco__btn:active { transform: scale(.97); }
+.tt-bloco__btn--claro { padding: 6px 20px; gap: 8px; background: var(--cartao); color: var(--grafite); border: 1px solid rgb(194 154 69 / .45); }
+.tt-bloco__seta { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgb(246 248 248 / .14); }
+
+/* voltar ao topo: aparece depois de rolar um bom pedaço */
+.tt-topo {
+  position: absolute; right: 4px; bottom: 18px; z-index: 5; width: 64px; height: 64px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--grafite); color: var(--marfim);
+  box-shadow: 0 14px 30px -12px rgb(35 33 29 / .55); animation: topo-entra .4s cubic-bezier(.32, .72, 0, 1) both;
+}
+.tt-topo:active { transform: scale(.94); }
+@keyframes topo-entra { from { opacity: 0; transform: translateY(10px) scale(.9); } }
+.tt-busca--teclado .tt-topo { display: none; }
+
 .tt-vazio-busca { grid-column: 1 / -1; padding: 40px; text-align: center; font-size: var(--t-texto); color: var(--suave); }
 
 /* com o teclado aberto, o título recolhe e os resultados sobem */

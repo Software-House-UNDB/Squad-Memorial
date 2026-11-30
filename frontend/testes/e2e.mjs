@@ -270,7 +270,17 @@ for (const [w, h] of TELAS) {
     await p.getByRole('button', { name: 'Todos' }).click();
     await p.locator('.tt-rs b', { hasText: 'pessoas no Memorial' }).waitFor();
     await resultados(p);
-    confere(await p.locator('.tt-rs__pag').isVisible(), 'mais de 12 resultados devem paginar');
+    // sem páginas: a lista rola e traz o resto sozinha (12 por vez)
+    confere((await p.locator('.tt-rs__pag').count()) === 0, 'não deveria haver setas de página');
+    const total = Number((await p.locator('.tt-rs b').innerText()).replace(/\D/g, ''));
+    confere(total > 12, `poucos ex-alunos de exemplo: ${total}`);
+    for (let i = 0; i < 10 && (await p.locator('.tt-pc').count()) < total; i++) {
+      await p.locator('.tt-pessoas').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+      await p.waitForTimeout(400);
+    }
+    confere((await p.locator('.tt-pc').count()) === total, `a rolagem deveria trazer todos os ${total}`);
+    confere((await p.locator('.tt-bloco').count()) === 0, 'menos de 240 pessoas não tem bloco');
+    await p.locator('.tt-pessoas').evaluate((e) => e.scrollTo(0, 0));
   });
 
   await verificar('busca pela turma com o teclado do totem', async () => {

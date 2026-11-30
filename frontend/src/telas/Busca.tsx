@@ -1,14 +1,14 @@
 /**
  * Sala 06 · aba Colegas · Busca: nome ou turma (teclado virtual), ano (só anos que existem no diretório)
- * e década. Ano e década se combinam: escolher um ano zera a década, e vice-versa. Mais de 12 resultados
- * ganham páginas com setas (nada é cortado em silêncio).
+ * e década. Ano e década se combinam: escolher um ano zera a década, e vice-versa. A lista rola e
+ * carrega mais sozinha, em blocos de 240 pessoas; no fim de cada bloco, a tela oferece o próximo.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../componentes/Avatar';
 import { Icone } from '../componentes/Icone';
 import { TecladoVirtual } from '../componentes/TecladoVirtual';
 import { quiosque } from '../config/quiosque';
-import type { EstadoBusca } from '../dados/alunos';
+import { type EstadoBusca, POR_BLOCO } from '../dados/alunos';
 import { buscaDeTurma, chaveTurma, decadas, rotuloDecada, trechos } from '../dados/regras';
 import type { Sala } from '../dados/tipos';
 import type { EstadoTotem } from './estado';
@@ -29,16 +29,42 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
   const chips = decadas(anoInicial, new Date().getFullYear());
   const anos = p?.anos ?? [];
   const total = p?.total ?? 0;
-  const pagina = p?.pagina ?? 1;
-  const paginas = p?.paginas ?? 1;
   const termo = st.q.trim();
+  const lista = useRef<HTMLDivElement>(null);
+  const fim = useRef<HTMLDivElement>(null);
+  const [longe, setLonge] = useState(false);
 
   const [anosAberto, setAnosAberto] = useState(false);
-  const filtrar = (f: Partial<EstadoTotem>) => mudar({ ...f, paginaBusca: 1 });
+  const filtrar = (f: Partial<EstadoTotem>) => mudar({ ...f, blocoBusca: 1 });
+  const irParaBloco = (b: number) => mudar({ blocoBusca: b });
+
+  // filtro ou bloco novo: a lista começa do topo
+  // biome-ignore lint/correctness/useExhaustiveDependencies: os filtros são o gatilho
+  useEffect(() => {
+    lista.current?.scrollTo({ top: 0, behavior: 'instant' });
+    setLonge(false);
+  }, [st.q, st.ano, st.decada, st.blocoBusca]);
+
+  // chegou perto do fim da lista: traz mais 12 (o observador olha o marcador no fim da rolagem)
+  const { carregarMais, temMaisNoBloco } = busca;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a cada página nova o observador é refeito, senão o marcador que continua à vista não dispara de novo
+  useEffect(() => {
+    const raiz = lista.current;
+    const alvo = fim.current;
+    if (!raiz || !alvo || !temMaisNoBloco) return;
+    const obs = new IntersectionObserver((e) => e[0]?.isIntersecting && carregarMais(), { root: raiz, rootMargin: '0px 0px 600px 0px' });
+    obs.observe(alvo);
+    return () => obs.disconnect();
+  }, [carregarMais, temMaisNoBloco, busca.itens.length]);
+
+  const mostrados = busca.itens.length;
+  const de = busca.inicio + 1;
+  const ate = busca.inicio + mostrados;
+  const fimDoBloco = !busca.defasada && !temMaisNoBloco && mostrados > 0;
   const turmaBuscada = buscaDeTurma(termo);
   const digitar = (q: string) => filtrar({ q: q.replace(/^\s+/, '').replace(/\s{2,}/g, ' ').slice(0, 60) });
 
-  let resumo = `${total} ${total === 1 ? 'pessoa' : 'pessoas'}`;
+  let resumo = `${total.toLocaleString('pt-BR')} ${total === 1 ? 'pessoa' : 'pessoas'}`;
   resumo += !termo ? ' no Memorial'
     : turmaBuscada?.so ? ` na turma “${termo.replace(/^turma\s*/i, '')}”`
     : turmaBuscada ? ` com “${termo}” no nome ou na turma`
@@ -124,23 +150,32 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
 
       <div className="tt-rs" aria-live="polite">
         <span><b>{resumo}</b></span>
-        {paginas > 1 ? (
-          <span className="tt-rs__pag">
-            <span className="num">Página {pagina} de {paginas}</span>
-            <button type="button" className="m-seta" disabled={pagina <= 1} onClick={() => mudar({ paginaBusca: pagina - 1 })} aria-label="Resultados anteriores">
-              <Icone nome="left" tamanho={22} />
-            </button>
-            <button type="button" className="m-seta" disabled={pagina >= paginas} onClick={() => mudar({ paginaBusca: pagina + 1 })} aria-label="Mais resultados">
-              <Icone nome="right" tamanho={22} />
-            </button>
+        {total > 0 && (
+          <span className="tt-rs__dica num">
+            {total > mostrados || st.blocoBusca > 1
+              ? `Mostrando ${de === 1 ? '' : `${de.toLocaleString('pt-BR')} a `}${ate.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`
+              : 'Toque em uma pessoa para ver o perfil'}
           </span>
-        ) : (
-          total > 0 && <span className="tt-rs__dica">Toque em uma pessoa para ver o perfil</span>
         )}
       </div>
 
-      <div className={['tt-pessoas', busca.defasada && 'is-defasada'].filter(Boolean).join(' ')}>
-        {p?.resultados.map((a) => (
+      <div
+        ref={lista}
+        className={['tt-pessoas rola', busca.defasada && 'is-defasada'].filter(Boolean).join(' ')}
+        onScroll={(e) => {
+          const longeAgora = e.currentTarget.scrollTop > 700;
+          if (longeAgora !== longe) setLonge(longeAgora);
+        }}
+      >
+        {st.blocoBusca > 1 && !busca.defasada && (
+          <div className="tt-bloco tt-bloco--topo">
+            <span className="num">Pessoas {de.toLocaleString('pt-BR')} a {(busca.inicio + POR_BLOCO).toLocaleString('pt-BR')}</span>
+            <button type="button" className="tt-bloco__btn tt-bloco__btn--claro" onClick={() => irParaBloco(st.blocoBusca - 1)}>
+              <Icone nome="up" tamanho={18} traco={2} /> {POR_BLOCO} anteriores
+            </button>
+          </div>
+        )}
+        {busca.itens.map((a) => (
           <button key={a.id} type="button" className="tt-pc tt-cartao" onClick={() => mudar({ visao: 'perfil', perfilId: a.id, teclado: false })}>
             <Avatar nome={a.nome} foto={a.foto} tamanho={54} />
             <span className="tt-pc__txt">
@@ -163,13 +198,53 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
             </span>
           </button>
         ))}
-        {p && !p.resultados.length && !busca.defasada && (
+        {p && !busca.itens.length && !busca.defasada && (
           <p className="tt-vazio-busca">Ninguém encontrado com esses filtros. Tente parte do nome, a turma ou outro ano.</p>
         )}
         {!p && (
           <p className="tt-vazio-busca">{busca.offline ? 'Sem conexão com o servidor do memorial. Tentando de novo…' : 'Carregando o diretório…'}</p>
         )}
+        <div ref={fim} className="tt-pessoas__fim" aria-hidden="true" />
+        {temMaisNoBloco && busca.carregando && <p className="tt-carregando">Carregando mais pessoas…</p>}
+        {fimDoBloco && busca.temProximoBloco && (
+          <div className="tt-bloco">
+            <p className="tt-bloco__msg">
+              <b>Muita gente por aqui.</b> Busque pelo nome ou pela turma, ou escolha o ano.
+            </p>
+            <div className="tt-bloco__acoes">
+              {st.blocoBusca > 1 && (
+                <button type="button" className="tt-bloco__btn tt-bloco__btn--claro" onClick={() => irParaBloco(st.blocoBusca - 1)}>
+                  <Icone nome="left" tamanho={18} traco={2} /> {POR_BLOCO} anteriores
+                </button>
+              )}
+              <button type="button" className="tt-bloco__btn" onClick={() => irParaBloco(st.blocoBusca + 1)}>
+                Próximas {Math.min(POR_BLOCO, total - busca.inicio - POR_BLOCO).toLocaleString('pt-BR')} pessoas
+                <span className="tt-bloco__seta" aria-hidden="true"><Icone nome="right" tamanho={18} traco={2} /></span>
+              </button>
+            </div>
+          </div>
+        )}
+        {fimDoBloco && !busca.temProximoBloco && st.blocoBusca > 1 && (
+          <div className="tt-bloco">
+            <p className="tt-bloco__msg"><b>Fim da lista.</b> Busque pelo nome ou pela turma, ou escolha o ano.</p>
+            <div className="tt-bloco__acoes">
+              <button type="button" className="tt-bloco__btn tt-bloco__btn--claro" onClick={() => irParaBloco(1)}>
+                Voltar ao começo
+              </button>
+            </div>
+          </div>
+        )}
       </div>
+      {longe && (
+        <button
+          type="button"
+          className="tt-topo"
+          onClick={() => lista.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Voltar ao topo da lista"
+        >
+          <Icone nome="up" tamanho={24} traco={2} />
+        </button>
+      )}
 
       {st.teclado && (
         <TecladoVirtual

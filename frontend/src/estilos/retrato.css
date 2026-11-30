@@ -99,11 +99,6 @@
 .palco--retrato .tt-anos__decada { grid-template-columns: 1fr; gap: 6px; }
 .palco--retrato .tt-anos__ano { height: 60px; font-size: 18px; border-radius: 12px; }
 .palco--retrato .tt-pessoas { grid-template-columns: repeat(2, 1fr); }
-/* palco mais baixo (tablet 3:4): a página de resultados rola dentro da lista em vez de passar do rodapé */
-.palco--retrato .tt-pessoas {
-  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-  padding-bottom: 8px; margin-bottom: -8px; /* espaço para a sombra dos cartões da última linha */
-}
 .palco--retrato .tt-rs { flex-wrap: wrap; }
 
 /* teclado: dez teclas de 74 px numa linha de 900 px */
