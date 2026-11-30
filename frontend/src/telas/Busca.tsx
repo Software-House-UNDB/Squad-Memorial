@@ -9,7 +9,7 @@ import { Icone } from '../componentes/Icone';
 import { TecladoVirtual } from '../componentes/TecladoVirtual';
 import { quiosque } from '../config/quiosque';
 import type { EstadoBusca } from '../dados/alunos';
-import { buscaDeTurma, decadas, rotuloDecada, trechos } from '../dados/regras';
+import { buscaDeTurma, chaveTurma, decadas, rotuloDecada, trechos } from '../dados/regras';
 import type { Sala } from '../dados/tipos';
 import type { EstadoTotem } from './estado';
 import { Titulo } from './Moldura';
@@ -150,10 +150,15 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
               </span>
               <span className="tt-pc__meta num">
                 {a.ano} · Turma{' '}
-                {turmaBuscada
-                  ? trechos(a.turma, turmaBuscada.so ? termo.replace(/^turma\s*/i, '') : termo).map((t, i) =>
-                      t.marcado ? <mark key={i}>{t.texto}</mark> : <span key={i}>{t.texto}</span>)
-                  : a.turma}
+                {turmaBuscada && chaveTurma(a.turma).startsWith(turmaBuscada.chave) ? (
+                  // "301 · Centro": realça a turma, não a unidade
+                  <>
+                    <mark>{a.turma.split(' · ')[0]}</mark>
+                    {a.turma.includes(' · ') && ` · ${a.turma.split(' · ').slice(1).join(' · ')}`}
+                  </>
+                ) : (
+                  a.turma
+                )}
               </span>
             </span>
           </button>
