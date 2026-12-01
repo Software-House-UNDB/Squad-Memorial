@@ -221,3 +221,22 @@ button { font: inherit; cursor: pointer; }
 .ck-visitante b { font-size: 17px; }
 .ck-visitante small { font-size: 15px; color: var(--suave, #5a5f62); }
 .ck-visitante.is-ativo { border-color: var(--dourado); background: var(--areia); }
+
+/* Visitante: "O que você foi no Dom Bosco?" — opções em pílulas, duas por linha (o rótulo longo ocupa a linha toda). */
+.ck-papel { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ck-papel legend {
+  padding: 0; margin-bottom: 8px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase;
+  font-weight: 700; color: var(--dourado-texto);
+}
+.ck-papel__grupo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ck-papel__op {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 14px;
+  border-radius: var(--raio-pilula); background: var(--cartao); border: 1.5px solid var(--linha);
+  font: 600 15px/1.25 var(--sans); color: var(--grafite); text-align: center; cursor: pointer;
+  transition: background-color .2s, border-color .2s, color .2s; -webkit-tap-highlight-color: transparent;
+}
+.ck-papel__op:nth-child(n+5) { grid-column: 1 / -1; }
+.ck-papel__op input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.ck-papel__op:has(input:checked) { background: var(--grafite); color: var(--marfim); border-color: var(--dourado); }
+.ck-papel__op:has(input:focus-visible) { outline: 3px solid var(--dourado); outline-offset: 2px; }
+.ck-papel.is-erro .ck-papel__op { border-color: var(--erro); }

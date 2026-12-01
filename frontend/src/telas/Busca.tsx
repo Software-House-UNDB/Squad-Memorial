@@ -6,6 +6,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../componentes/Avatar';
 import { Icone } from '../componentes/Icone';
+import { TagPessoa } from '../componentes/TagPessoa';
 import { TecladoVirtual } from '../componentes/TecladoVirtual';
 import { quiosque } from '../config/quiosque';
 import { type EstadoBusca, POR_BLOCO } from '../dados/alunos';
@@ -204,11 +205,13 @@ export function Busca({ sala, estado: st, mudar, busca, anoInicial, aoCheckin }:
             <span className="tt-pc__txt">
               <span className="tt-pc__nome serif">
                 {trechos(a.nome, termo).map((t, i) => (t.marcado ? <mark key={i}>{t.texto}</mark> : <span key={i}>{t.texto}</span>))}
+                <TagPessoa visitante={!!a.visitante} />
                 {a.novo && <span className="tt-novo">NOVO</span>}
               </span>
               <span className="tt-pc__meta num">
-                {a.ano} · Turma{' '}
-                {turmaBuscada && chaveTurma(a.turma).startsWith(turmaBuscada.chave) ? (
+                {a.visitante ? `Ingresso em ${a.ano}` : a.ano}
+                {!a.visitante && a.turma && ' · Turma '}
+                {a.visitante || !a.turma ? null : turmaBuscada && chaveTurma(a.turma).startsWith(turmaBuscada.chave) ? (
                   // "301 · Centro": realça a turma, não a unidade
                   <>
                     <mark>{a.turma.split(' · ')[0]}</mark>

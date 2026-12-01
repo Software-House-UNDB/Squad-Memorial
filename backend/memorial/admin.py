@@ -341,7 +341,7 @@ class AlunoAdmin(admin.ModelAdmin):
     """Ex-alunos. Excluir apaga também a foto de perfil e as fotos enviadas (pedido de remoção / LGPD)."""
 
     list_display = ["nome", "ano", "turma", "status", "checkin_quando", "redes_texto", "fotos_pendentes", "de_onde"]
-    list_filter = ["status", "ano", "origem", "visitante", "da_ata", "demonstrativo"]
+    list_filter = ["status", "ano", "origem", "visitante", "papel", "da_ata", "demonstrativo"]
     search_fields = ["nome", "email", "redes__usuario"]
     date_hierarchy = "checkin_em"
     actions = ["aprovar", "ocultar"]
@@ -350,7 +350,8 @@ class AlunoAdmin(admin.ModelAdmin):
         "avatar", "consentimento", "consentimento_em", "consentimento_versao", "checkin_em", "origem", "anos_na_ata",
     ]
     fieldsets = [
-        (None, {"fields": ["nome", "ano", "turma", "visitante", "status"]}),
+        (None, {"fields": ["nome", "ano", "turma", "status"]}),
+        ("Visitante (não foi aluno)", {"fields": ["visitante", "papel", "papel_outro"]}),
         ("Contato (privado, nunca aparece no totem)", {"fields": ["email"]}),
         ("Foto de perfil", {"fields": ["foto", "avatar"]}),
         ("Registro", {"fields": [
@@ -376,7 +377,7 @@ class AlunoAdmin(admin.ModelAdmin):
         if obj.demonstrativo:
             return "Exemplo"
         if obj.visitante:
-            return "Visitante"
+            return f"Visitante · {obj.papel_texto}" if obj.papel_texto else "Visitante"
         if obj.da_ata:
             return "Ata + check-in" if obj.fez_checkin else "Ata da escola"
         return "Check-in" if obj.origem == Aluno.Origem.CHECKIN else "Equipe"

@@ -366,3 +366,11 @@
 .m-ck__passos em { font-style: normal; font-size: var(--t-apoio); color: var(--suave-escuro); }
 .m-ck__url { font-size: var(--t-apoio); color: var(--suave-escuro); margin-top: 6px; }
 .m-ck__url b { color: var(--marfim); font-weight: 600; }
+
+/* Tag ao lado do nome: Aluno (discreta) ou Visitante (contorno dourado). Alunos e visitantes ficam misturados. */
+.tt-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; vertical-align: 3px; white-space: nowrap;
+  font: 700 var(--t-micro)/1.3 var(--sans); letter-spacing: .1em; text-transform: uppercase;
+}
+.tt-tag--aluno { color: var(--suave-2); background: var(--marfim); box-shadow: inset 0 0 0 1px var(--linha); }
+.tt-tag--visitante { color: var(--dourado-texto); background: transparent; box-shadow: inset 0 0 0 1.5px var(--dourado); }

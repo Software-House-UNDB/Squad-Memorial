@@ -74,9 +74,11 @@ async function servidorResponde(): Promise<boolean> {
 async function enviarCheckin(d: DadosCheckin, { codigo, fotos, esperado }: Envio, limiteMs: number): Promise<ResultadoCheckin> {
   const corpo = new FormData();
   for (const k of ['nome', 'email', 'site'] as const) corpo.append(k, d[k]);
-  corpo.append('ano', d.visitante ? '' : d.ano);
+  corpo.append('ano', d.ano);
   corpo.append('turma', d.visitante ? '' : d.turma);
   corpo.append('visitante', d.visitante ? 'true' : 'false');
+  corpo.append('papel', d.visitante ? d.papel : '');
+  corpo.append('papel_outro', d.visitante && d.papel === 'outro' ? d.papelOutro : '');
   // A rede social cabe nos campos que o servidor já conhece.
   const { rede, usuario } = normalizarRede(d.rede, d.usuario);
   const redes = empacotar(rede, usuario);
@@ -112,11 +114,16 @@ async function enviarCheckin(d: DadosCheckin, { codigo, fotos, esperado }: Envio
   }
   if (r.status === esperado) return { ok: true };
   if (r.status === 413) return { ok: false, erros: { fotos: 'As fotos passaram do limite. Envie menos fotos ou fotos menores.' } };
-  const corpoErro = (await r.json().catch(() => ({}))) as { erros?: ErrosCheckin & { instagram?: string; facebook?: string } };
+  const corpoErro = (await r.json().catch(() => ({}))) as {
+    erros?: ErrosCheckin & { instagram?: string; facebook?: string; papel_outro?: string };
+  };
   if (corpoErro.erros) {
     // A rede social é um campo só na tela: o erro do Instagram ou do Facebook aparece nele.
-    const { instagram, facebook, ...erros } = corpoErro.erros;
-    return { ok: false, erros: { ...erros, ...((instagram || facebook) && { rede: instagram || facebook }) } };
+    const { instagram, facebook, papel_outro, ...erros } = corpoErro.erros;
+    return {
+      ok: false,
+      erros: { ...erros, ...((instagram || facebook) && { rede: instagram || facebook }), ...(papel_outro && { papelOutro: papel_outro }) },
+    };
   }
   if (r.status === 429) return { ok: false, erros: { geral: 'Muitos envios seguidos. Espere um minuto e tente de novo, ou fale com a equipe na recepção.' } };
   return { ok: false, erros: { geral: 'O check-in não foi enviado. Tente de novo em instantes.' } };

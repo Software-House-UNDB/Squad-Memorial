@@ -10,6 +10,7 @@
  */
 import { ErroHttp } from './erro';
 import exemplo from './exemplo.json';
+import { type PapelId, textoPapel } from './papeis';
 import { chaveTurma, correspondeNomeOuTurma, normalizar } from './regras';
 import { SALAS_PADRAO } from './salas';
 import type {
@@ -22,8 +23,12 @@ import { validarCheckin } from './validacao';
 
 interface Pessoa {
   name: string;
+  /** Ex-aluno: ano em que estudou. Visitante: ano de ingresso. */
   year: number;
   turma: string;
+  visitante?: boolean;
+  papel?: PapelId;
+  papelOutro?: string;
   ck: string;
   pic?: boolean;
   social: [string, string][];
@@ -126,6 +131,19 @@ function montarSala(numero: number): RespostaSala {
       }
     }
   }
+  // Sala 06: as fotos que ex-alunos e visitantes enviaram no check-in entram junto (como em views.sala).
+  if (sala.tipo === 'fechamento') {
+    for (const a of pessoasExemplo()) {
+      for (const f of a.fotos) {
+        const quem = a.visitante ? a.papel || 'Visitante' : a.turma ? `Turma ${a.turma}` : '';
+        fotos.push({
+          id: -(fotos.length + 1), ano: f.ano ?? a.ano, legenda: f.legenda || `Lembrança de ${a.nome}`,
+          alt: f.legenda || `Foto enviada por ${a.nome}`, credito: `Enviada por ${a.nome} (${[a.ano, quem].filter(Boolean).join(' · ')})`,
+          src: null, miniatura: null, largura: null, altura: null,
+        });
+      }
+    }
+  }
   const vids = DADOS.vids[chave];
   const videos: Video[] = vids
     ? [vids[0], ...vids[1]].map(([tipo, , titulo, descricao], i) => ({
@@ -158,6 +176,7 @@ function pessoasExemplo(): AlunoDemo[] {
     const redes = Object.fromEntries(p.social.map(([rede, url]) => [rede, url.split('/').slice(1).join('/')]));
     return {
       id: `p${i}`, nome: p.name, ano: p.year, turma: p.turma, foto: null,
+      visitante: !!p.visitante, papel: p.visitante ? textoPapel(p.papel ?? '', p.papelOutro ?? '') : '',
       checkinEm: new Date(agora - dias * 86_400_000 - i * 3_600_000).toISOString(), novo: false,
       instagram: redes.insta ?? '', facebook: redes.fb ?? '',
       fotos: p.fotos.map(([, ano, legenda], j) => ({ id: `p${i}f${j}`, src: null, miniatura: null, legenda, ano })),
@@ -186,10 +205,14 @@ function ordenar(lista: AlunoDemo[]): AlunoDemo[] {
 }
 
 const COLEGAS_POR_PAGINA = 24;
+/** Como no servidor: sem turma (visitante, ou ex-aluno que não informou) não há "colegas de turma". */
 const colegasDe = (todos: AlunoDemo[], a: AlunoDemo) =>
-  ordenar(todos.filter((x) => x.id !== a.id && x.ano === a.ano && turmaChave(x.turma) === turmaChave(a.turma)));
+  a.turma
+    ? ordenar(todos.filter((x) => x.id !== a.id && x.ano === a.ano && turmaChave(x.turma) === turmaChave(a.turma)))
+    : [];
 
-const resumo = ({ id, nome, ano, turma, foto, checkinEm, novo }: AlunoDemo): AlunoResumo => ({ id, nome, ano, turma, foto, checkinEm, novo });
+const resumo = ({ id, nome, ano, turma, foto, checkinEm, novo, visitante, papel }: AlunoDemo): AlunoResumo =>
+  ({ id, nome, ano, turma, foto, checkinEm, novo, visitante: !!visitante, papel: papel ?? '' });
 
 export const fonteDemo: Fonte = {
   sala: async (n) => montarSala(n),
@@ -268,8 +291,8 @@ function gravarLocal(d: DadosCheckin): ResultadoCheckin {
   if (Object.keys(erros).length) return { ok: false, erros };
   if (d.site.trim()) return { ok: true };
   const email = d.email.trim().toLowerCase();
-  // visitante ou sem ano: como no servidor, fica fora da Sala 06 (aqui, simplesmente não entra no diretório)
-  if (d.visitante || !d.ano) return { ok: true };
+  // sem ano: como no servidor, fica fora da Sala 06 (aqui, simplesmente não entra no diretório)
+  if (!d.ano) return { ok: true };
   const ano = Number(d.ano);
   // Mesma regra do servidor: um check-in por e-mail e ano, até 3 por e-mail.
   const doEmail = checkinsLocais().filter((a) => a.email === email);
@@ -283,7 +306,9 @@ function gravarLocal(d: DadosCheckin): ResultadoCheckin {
   // Mesmo empacotamento do envio ao servidor: a rede vai nos campos de sempre.
   const { rede, usuario } = normalizarRede(d.rede, d.usuario);
   lista.unshift({
-    id: `n${Date.now()}`, nome: d.nome.trim().replace(/\s+/g, ' '), ano, turma: d.turma.replace(/\s+/g, ' ').trim(), foto: null,
+    id: `n${Date.now()}`, nome: d.nome.trim().replace(/\s+/g, ' '), ano, foto: null,
+    turma: d.visitante ? '' : d.turma.replace(/\s+/g, ' ').trim(),
+    visitante: d.visitante, papel: d.visitante ? textoPapel(d.papel, d.papelOutro) : '',
     checkinEm: new Date().toISOString(), novo: true, email,
     ...empacotar(rede, usuario),
     fotos: [], // fotos só aparecem depois da aprovação da equipe

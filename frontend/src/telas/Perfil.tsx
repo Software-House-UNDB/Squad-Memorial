@@ -8,6 +8,7 @@ import monogramaBranco from '../assets/memorial/monograma-branco.png';
 import { Avatar } from '../componentes/Avatar';
 import { Icone, type NomeIcone } from '../componentes/Icone';
 import { Imagem } from '../componentes/Imagem';
+import { TagPessoa } from '../componentes/TagPessoa';
 import type { EstadoAluno } from '../dados/alunos';
 import { fonte } from '../dados/fonte';
 import { lerRedes, redePorId } from '../dados/redes';
@@ -185,6 +186,11 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
     return { id, icone: rede.icone, texto: rede.exibir(usuario), rotulo: id === 'outra' ? 'Rede social' : rede.rotulo };
   });
   const turma = p.turma;
+  // Visitante (não foi aluno): sem turma e sem "colegas da turma"; mostra o papel e o ano de ingresso.
+  const visitante = !!p.visitante;
+  const papel = p.papel || 'Visitante';
+  const turmaEAno = visitante ? `${papel} · ${p.ano}` : [turma && `Turma ${turma}`, p.ano].filter(Boolean).join(' · ');
+  const abas = visitante ? ABAS.filter((a) => a.id !== 'colegas') : ABAS;
   const anosAta = p.anosAta ?? [];
   // A API devolve no máximo 4 colegas e o total em totalColegas. Servidor antigo (sem o total): com 4, vira "4+".
   const nColegas = p.totalColegas ?? p.colegas.length;
@@ -211,18 +217,19 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
         <img className="tt-capa__marca" src={monogramaBranco} alt="" />
         <Predio />
         {voltar}
-        <span className="tt-capa__tag num">Turma {turma} · {p.ano}</span>
+        <span className="tt-capa__tag num">{turmaEAno}</span>
       </div>
 
       <div className="tt-pid">
         <div className="tt-pid__av"><Avatar nome={p.nome} foto={p.foto} tamanho={114} /></div>
         <div className="tt-pid__txt">
-          <h2 className="tt-pid__nome serif">{p.nome}</h2>
+          <h2 className="tt-pid__nome serif">{p.nome} <TagPessoa visitante={visitante} /></h2>
           <p className="tt-pid__meta num">
-            Ex-aluno(a) do Colégio Dom Bosco · Turma {turma} · {p.ano}{p.recente && ' · Check-in feito agora'}
+            {visitante ? `${papel} no Grupo Dom Bosco · Ingresso em ${p.ano}` : `Ex-aluno(a) do Colégio Dom Bosco · ${turmaEAno}`}
+            {p.recente && ' · Check-in feito agora'}
           </p>
         </div>
-        {nColegas > 0 && (
+        {!visitante && nColegas > 0 && (
           <div className="tt-pid__pilha" aria-label={`${nColegas} ${nColegas === 1 ? 'colega' : 'colegas'} da mesma turma`}>
             <span className="tt-pilha" aria-hidden="true">
               {p.colegas.slice(0, MAX_PILHA).map((c) => <Avatar key={c.id} nome={c.nome} foto={c.foto} tamanho={28} />)}
@@ -233,7 +240,7 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
       </div>
 
       <div className="tt-ptabs" role="tablist" aria-label="Perfil">
-        {ABAS.map((a) => {
+        {abas.map((a) => {
           const n = contador(a.id);
           return (
             <button
@@ -258,13 +265,27 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
             <section className="tt-pcard">
               <img className="tt-pcard__marca" src={monogramaBranco} alt="" />
               <span className="tt-pcard__moldura" aria-hidden="true" />
-              <p className="tt-pcard__estudou">
-                <Icone nome="cap" tamanho={22} /> Estudou no Colégio Dom Bosco
-              </p>
-              <dl className="tt-pcard__kv">
-                <div><dt>ANO EM QUE ESTUDOU</dt><dd className="serif num">{p.ano}</dd></div>
-                <div><dt>TURMA</dt><dd className="serif">{turma}</dd></div>
-              </dl>
+              {visitante ? (
+                <>
+                  <p className="tt-pcard__estudou">
+                    <Icone nome="users" tamanho={22} /> Fez parte do Grupo Dom Bosco
+                  </p>
+                  <dl className="tt-pcard__kv">
+                    <div><dt>NO DOM BOSCO</dt><dd className="serif">{papel}</dd></div>
+                    <div><dt>ANO DE INGRESSO</dt><dd className="serif num">{p.ano}</dd></div>
+                  </dl>
+                </>
+              ) : (
+                <>
+                  <p className="tt-pcard__estudou">
+                    <Icone nome="cap" tamanho={22} /> Estudou no Colégio Dom Bosco
+                  </p>
+                  <dl className="tt-pcard__kv">
+                    <div><dt>ANO EM QUE ESTUDOU</dt><dd className="serif num">{p.ano}</dd></div>
+                    <div><dt>TURMA</dt><dd className="serif">{turma || '—'}</dd></div>
+                  </dl>
+                </>
+              )}
               {redes.map((r) => (
                 <div key={r.id} className="tt-pcard__rede">
                   <Icone nome={r.icone} tamanho={20} />
@@ -293,7 +314,7 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                   </div>
                 ) : <Vazio icone="image">{textoSemFotos}</Vazio>}
               </section>
-              <section className="fcard">
+              {!visitante && <section className="fcard">
                 <TituloCartao
                   titulo="Colegas da turma"
                   n={contColegas}
@@ -304,7 +325,7 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                     {p.colegas.map((c) => <ColegaMini key={c.id} c={c} aoAbrir={aoAbrir} />)}
                   </div>
                 ) : semColegas}
-              </section>
+              </section>}
             </div>
           </div>
         )}
@@ -323,7 +344,7 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
             ) : <Vazio icone="image">{textoSemFotos}</Vazio>}
           </section>
         )}
-        {aba === 'colegas' && (
+        {aba === 'colegas' && !visitante && (
           <section className="fcard">
             <TituloCartao
               titulo={`Colegas da turma ${turma} · ${p.ano}`}
@@ -352,10 +373,18 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
         {aba === 'sobre' && (
           <div className="tt-sobre">
             <section className="fcard">
-              <TituloCartao titulo="No Colégio Dom Bosco" />
+              <TituloCartao titulo={visitante ? 'No Grupo Dom Bosco' : 'No Colégio Dom Bosco'} />
+              {visitante ? (
+                <ul className="irows">
+                  <LinhaSobre icone="users">{papel} no Grupo Dom Bosco</LinhaSobre>
+                  <LinhaSobre icone="clock">
+                    Entrou no Grupo Dom Bosco em <span className="num">{p.ano}</span>
+                  </LinhaSobre>
+                </ul>
+              ) : (
               <ul className="irows">
                 <LinhaSobre icone="cap">Ex-aluno(a) do Colégio Dom Bosco</LinhaSobre>
-                <LinhaSobre icone="users">Turma {turma}</LinhaSobre>
+                {turma && <LinhaSobre icone="users">Turma {turma}</LinhaSobre>}
                 <LinhaSobre icone="clock">
                   {anosAta.length > 1 ? (
                     <>
@@ -369,6 +398,7 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                   )}
                 </LinhaSobre>
               </ul>
+              )}
             </section>
             <div className="tt-sobre__dir">
               <section className="fcard">
@@ -388,9 +418,9 @@ export function Perfil({ aluno, aba, aoMudarAba, aoVoltar, aoAbrir, aoAbrirFoto 
                   <LinhaSobre icone="image">
                     {p.fotos.length ? `${p.fotos.length} ${p.fotos.length === 1 ? 'foto' : 'fotos'} no Memorial` : 'Sem fotos no Memorial por enquanto'}
                   </LinhaSobre>
-                  <LinhaSobre icone="users">
+                  {!visitante && <LinhaSobre icone="users">
                     {colegasMais ? `${nColegas} ou mais colegas` : `${nColegas} ${nColegas === 1 ? 'colega' : 'colegas'}`} da mesma turma no Memorial
-                  </LinhaSobre>
+                  </LinhaSobre>}
                 </ul>
               </section>
             </div>

@@ -44,6 +44,7 @@ from .models import (
 )
 from .registro import registrar
 from .secoes import SECOES
+from .serializers import MSG
 from .templatetags.painel import estatico
 
 MEDIA = tempfile.mkdtemp(prefix="memorial-testes-")
@@ -237,15 +238,19 @@ class PrivacidadeTests(Base):
 
     def test_fotos_aprovadas_entram_na_aba_fotos_da_sala_6(self):
         FotoAluno.objects.create(aluno=self.oculto, imagem=png(), status=FotoAluno.Status.APROVADA)
-        visitante = aluno("Fábio Visitante", visitante=True)
+        visitante = aluno("Fábio Visitante", ano=1985, turma="", visitante=True, papel=Aluno.Papel.PROFESSOR)
         FotoAluno.objects.create(aluno=visitante, imagem=png(), status=FotoAluno.Status.APROVADA)
+        FotoAluno.objects.create(aluno=visitante, imagem=png(), status=FotoAluno.Status.PENDENTE)
         FotoAluno.objects.create(aluno=self.colega, imagem=png(), ano=1979, status=FotoAluno.Status.APROVADA)
         fotos = self.get("/api/memorial/sala/6/").json()["fotos"]
-        # só as aprovadas de perfis visíveis; id negativo; sem ano na foto vale o ano de formatura
-        self.assertEqual([f["legenda"] for f in fotos], ["aprovada", "Lembrança de Eva Colega Silva"])
+        # só as aprovadas de perfis visíveis (ex-alunos e visitantes); id negativo; sem ano na foto vale o do perfil
+        self.assertEqual(
+            [f["legenda"] for f in fotos], ["aprovada", "Lembrança de Fábio Visitante", "Lembrança de Eva Colega Silva"],
+        )
         self.assertTrue(all(f["id"] < 0 for f in fotos))
-        self.assertEqual([f["ano"] for f in fotos], [self.visivel.ano, 1979])
+        self.assertEqual([f["ano"] for f in fotos], [self.visivel.ano, 1985, 1979])
         self.assertIn("Enviada por Ana Visível Silva", fotos[0]["credito"])
+        self.assertEqual(fotos[1]["credito"], "Enviada por Fábio Visitante (1985 · Professor)")
         self.assertEqual(self.get("/api/memorial/sala/1/").json()["fotos"], [])
 
     def test_aprovar_ou_ocultar_muda_a_versao_da_sala_6(self):
@@ -545,23 +550,59 @@ class CheckinTests(Base):
         # o mesmo e-mail não faz outro check-in sem ano (409 direto; por e-mail, o aviso "já fez" no lugar do código)
         self.assertIn(self.checkin(ano="", turma="").status_code, (202, 409))
         self.assertEqual(Aluno.objects.filter(email=EMAIL).count(), 1)
-        # visitante: ano e turma são ignorados mesmo se vierem
-        r = self.checkin(email="visita@exemplo.com", visitante="true", ano="1990", turma="3º A")
+        # visitante: a turma é ignorada; o ano é o de ingresso e aparece na Sala 06 com o papel
+        r = self.checkin(email="visita@exemplo.com", visitante="true", ano="1990", turma="3º A", papel="professor")
         self.assertEqual(r.status_code, 201)
         visita = Aluno.objects.get(email="visita@exemplo.com")
-        self.assertEqual((visita.ano, visita.turma, visita.visitante), (None, "", True))
-        self.assertEqual(str(visita), f"{visita.nome} (visitante)")
+        self.assertEqual((visita.ano, visita.turma, visita.visitante, visita.papel_texto), (1990, "", True, "Professor"))
+        self.assertEqual(str(visita), f"{visita.nome} (Professor)")
         Aluno.objects.update(status=Aluno.Status.APROVADO)
         busca = self.get("/api/memorial/alunos/").json()
-        self.assertEqual(busca["total"], 0)
-        self.assertEqual(self.get(f"/api/memorial/alunos/{visita.pk}/").status_code, 404)
+        self.assertEqual(busca["total"], 1)
+        self.assertEqual(
+            {k: busca["resultados"][0][k] for k in ("ano", "turma", "visitante", "papel")},
+            {"ano": 1990, "turma": "", "visitante": True, "papel": "Professor"},
+        )
+        perfil = self.get(f"/api/memorial/alunos/{visita.pk}/").json()
+        self.assertEqual((perfil["papel"], perfil["totalColegas"]), ("Professor", 0))
         # com ano continua igual
         self.assertEqual(self.checkin(email="ex@exemplo.com", ano="1990", turma="3º A").status_code, 201)
-        self.assertEqual(self.get("/api/memorial/alunos/").json()["total"], 1)
+        aluno_1990 = self.get("/api/memorial/alunos/", ano=1990).json()["resultados"]
+        self.assertEqual(sorted((a["visitante"], a["papel"]) for a in aluno_1990), [(False, ""), (True, "Professor")])
         # painel: números e lista de ex-alunos não quebram com ano vazio
         self.client.force_login(User.objects.create_superuser("chefe", password="senha-longa-1"))
         self.assertEqual(self.client.get("/administracao/?periodo=tudo").status_code, 200)
         self.assertContains(self.client.get("/administracao/gerir/alunos/"), "Visitante")
+
+    def test_visitante_precisa_de_papel_e_ano_de_ingresso(self):
+        r = self.checkin(email="v1@exemplo.com", visitante="true", ano="", papel="")
+        self.assertEqual(r.status_code, 400)
+        erros = r.json()["erros"]
+        self.assertEqual((erros["ano"], erros["papel"]), (MSG["ano_ingresso"], MSG["papel"]))
+        r = self.checkin(email="v1@exemplo.com", visitante="true", ano="2001", papel="outro", papel_outro=" ")
+        self.assertEqual(r.json()["erros"]["papel_outro"], MSG["papel_outro"])
+        r = self.checkin(email="v1@exemplo.com", visitante="true", ano="2001", papel="chefe")
+        self.assertEqual(r.json()["erros"]["papel"], MSG["papel"])
+        r = self.checkin(
+            email="v1@exemplo.com", visitante="true", ano="2001", papel="outro", papel_outro="  Treinador   de futsal ",
+        )
+        self.assertEqual(r.status_code, 201)
+        v = Aluno.objects.get(email="v1@exemplo.com")
+        self.assertEqual((v.papel, v.papel_outro, v.papel_texto, v.ano), ("outro", "Treinador de futsal", "Treinador de futsal", 2001))
+        # ex-aluno não guarda papel, mesmo se vier
+        self.assertEqual(self.checkin(email="ex@exemplo.com", papel="diretor").status_code, 201)
+        self.assertEqual(Aluno.objects.get(email="ex@exemplo.com").papel, "")
+
+    def test_visitante_nao_completa_cadastro_da_ata(self):
+        ata = Aluno.objects.create(
+            nome="Maria Clara Souza", ano=1998, turma="3º A", da_ata=True, email="", status=Aluno.Status.APROVADO,
+            historico_ata=[{"ano": 1998, "turma": "3º A"}],
+        )
+        r = self.checkin(visitante="true", ano="1998", papel="diretor")
+        self.assertEqual(r.status_code, 201)
+        ata.refresh_from_db()
+        self.assertFalse(ata.consentimento)
+        self.assertEqual(Aluno.objects.filter(visitante=True).count(), 1)
 
     def test_campo_isca_finge_sucesso_e_nao_grava(self):
         r = self.checkin(site="http://spam.example")
@@ -679,7 +720,8 @@ class ExemploTests(Base):
             # a linha do tempo nova traz um marco por ponto, sem lista de acontecimentos
             self.assertEqual(Acontecimento.objects.count(), 0)
             self.assertEqual(Registro.objects.exclude(aluno_ref=real.pk).count(), 0)  # exemplo não é movimento real
-            self.assertEqual(Aluno.objects.filter(demonstrativo=True).count(), 22)
+            self.assertEqual(Aluno.objects.filter(demonstrativo=True).count(), 25)
+            self.assertEqual(Aluno.objects.filter(demonstrativo=True, visitante=True).exclude(papel="").count(), 3)
             r = self.get("/api/memorial/sala/1/").json()
             self.assertTrue(r["demonstrativo"])
             self.assertGreater(len(r["fotos"]), 100)

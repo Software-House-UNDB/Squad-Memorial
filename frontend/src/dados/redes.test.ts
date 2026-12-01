@@ -106,7 +106,7 @@ describe('listas de redes', () => {
 });
 
 const BASE: DadosCheckin = {
-  nome: 'Maria Souza', ano: '1998', turma: '3º A', visitante: false, email: 'maria@exemplo.com',
+  nome: 'Maria Souza', ano: '1998', turma: '3º A', visitante: false, papel: '', papelOutro: '', email: 'maria@exemplo.com',
   rede: '', usuario: '', consentimento: true, fotos: [], site: '',
 };
 const erros = (parcial: Partial<DadosCheckin> = {}) => validarCheckin({ ...BASE, ...parcial }, 1958, 2026);
@@ -117,10 +117,9 @@ describe('validarCheckin: turma e rede', () => {
     expect(erros({ rede: 'instagram', usuario: 'maria.souza' })).toEqual({});
   });
 
-  it('ano e turma são opcionais; visitante dispensa os dois', () => {
+  it('ano e turma são opcionais para ex-aluno', () => {
     expect(erros({ turma: '  ', ano: '' })).toEqual({});
     expect(erros({ ano: '1900' }).ano).toBe(MENSAGENS.ano);
-    expect(erros({ visitante: true, ano: '1900', turma: '' })).toEqual({});
   });
 
   it('usuário sem rede é erro; rede sem usuário é ignorada', () => {
@@ -156,5 +155,26 @@ describe('validarCheckin: turma e rede', () => {
   it('o primeiro erro a receber o foco segue a ordem do formulário', () => {
     const e = erros({ ano: '1900', email: 'x', usuario: 'maria' });
     expect(ORDEM_CAMPOS.find((k) => e[k])).toBe('ano');
+  });
+});
+
+describe('validarCheckin: visitante', () => {
+  const visitante = (parcial: Partial<DadosCheckin> = {}) =>
+    erros({ visitante: true, turma: '', papel: 'professor', ano: '1995', ...parcial });
+
+  it('pede o papel e o ano de ingresso, e não a turma', () => {
+    expect(visitante()).toEqual({});
+    expect(visitante({ papel: '' }).papel).toBe(MENSAGENS.papel);
+    expect(visitante({ ano: '' }).ano).toBe(MENSAGENS.anoIngresso);
+    expect(visitante({ ano: '1900' }).ano).toBe(MENSAGENS.anoIngresso);
+  });
+
+  it('"Outros" pede o texto', () => {
+    expect(visitante({ papel: 'outro', papelOutro: ' ' }).papelOutro).toBe(MENSAGENS.papelOutro);
+    expect(visitante({ papel: 'outro', papelOutro: 'Treinador de futsal' })).toEqual({});
+  });
+
+  it('ex-aluno continua com ano e turma opcionais', () => {
+    expect(erros({ ano: '', turma: '' })).toEqual({});
   });
 });
