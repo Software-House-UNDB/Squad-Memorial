@@ -100,8 +100,11 @@ def avisar_equipe(aluno, fotos, novo, url_painel):
         contexto = {
             "nome": aluno.nome, "pendencias": " e ".join(pendencias), "url_painel": url_painel,
             "linhas": [
-                ("Ano", "Visitante" if aluno.visitante else aluno.ano or "Não informado"),
-                ("Turma", "—" if aluno.visitante else aluno.turma or "Não informada"),
+                *(
+                    [("Visitante", aluno.papel_texto or "Sim"), ("Ingresso no Dom Bosco", aluno.ano or "Não informado")]
+                    if aluno.visitante else
+                    [("Ano", aluno.ano or "Não informado"), ("Turma", aluno.turma or "Não informada")]
+                ),
                 ("Para aprovar", " e ".join(pendencias)),
             ],
         }

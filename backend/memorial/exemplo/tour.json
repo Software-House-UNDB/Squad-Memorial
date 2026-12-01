@@ -855,6 +855,55 @@
    "ck": "05/10/2026",
    "social": [],
    "fotos": []
+  },
+  {
+   "name": "Raimundo Nonato Ferreira",
+   "year": 1972,
+   "turma": "",
+   "visitante": true,
+   "papel": "professor",
+   "pic": true,
+   "ck": "21/10/2026",
+   "social": [],
+   "fotos": [
+    [
+     "book",
+     1979,
+     "Aula de Física no laboratório"
+    ]
+   ]
+  },
+  {
+   "name": "Maria das Graças Lima",
+   "year": 1992,
+   "turma": "",
+   "visitante": true,
+   "papel": "secretaria",
+   "ck": "19/10/2026",
+   "social": [
+    [
+     "insta",
+     "instagram.com/gracaslima"
+    ]
+   ],
+   "fotos": []
+  },
+  {
+   "name": "Antônio Carlos Mendes",
+   "year": 2001,
+   "turma": "",
+   "visitante": true,
+   "papel": "outro",
+   "papelOutro": "Treinador do time de futsal",
+   "ck": "16/10/2026",
+   "social": [],
+   "fotos": [
+    [
+     "star",
+     2003,
+     "Time de futsal campeão dos jogos escolares"
+    ]
+   ]
   }
  ],
  "R": {

@@ -390,28 +390,55 @@ for (const [w, h] of TELAS) {
     confere((await p.locator('.tt-pcard').innerText()).includes('tiktok.com/@e2e.teste'), 'rede social (TikTok) no perfil');
   });
 
-  await verificar('visitante faz check-in sem ano e turma e não entra na Sala 06', async () => {
+  await verificar('visitante faz check-in com papel e ano de ingresso e aparece em Colegas com a tag', async () => {
     const nome = `Visita E2E ${w === 1600 ? 'Palco' : 'Tela'} ${Date.now().toString(36).replace(/\d/g, '')}`;
     const cel = await novaPagina(await navegador.newContext({ ...CERT, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), 'celular');
     await cel.goto(`${ORIGEM}/check-in/`);
     await cel.locator('[name=nome]').fill(nome);
-    await cel.locator('[name=visitante]').check();
-    confere((await cel.locator('[name=ano]').count()) === 0, 'visitante não deveria ver ano e turma');
+    await cel.locator('.ck-visitante').tap();
+    confere((await cel.locator('[name=turma]').count()) === 0, 'visitante não deveria ver a turma');
     const email = `e2e-visita-${Date.now()}@exemplo.invalid`;
     await cel.locator('[name=email]').fill(email);
     await cel.locator('[name=consentimento]').check();
+    // sem papel e sem ano de ingresso: os dois erros, e o foco vai para o papel
+    await cel.getByRole('button', { name: 'Fazer check-in' }).tap();
+    await cel.getByText('Escolha o que você foi no Dom Bosco.').waitFor();
+    await cel.getByText('Escolha o ano em que entrou no Grupo Dom Bosco.').waitFor();
+    confere(await cel.evaluate(() => document.activeElement?.getAttribute('name') === 'papel'), 'o foco deveria ir para o papel');
+    // "Outros" abre o campo de texto
+    await cel.locator('.ck-papel__op', { hasText: 'Outros' }).tap();
+    await cel.locator('[name=papelOutro]').fill('Treinador do time de futsal');
+    await cel.locator('[name=ano]').selectOption('1994');
+    await cel.screenshot({ path: `${CAPTURAS}${w}-checkin-visitante.png`, fullPage: true });
     const porEmail = await cel.evaluate(async () => (await (await fetch('/api/memorial/checkin/')).json()).confirmacaoEmail);
-    await cel.getByRole('button', { name: 'Fazer check-in' }).click();
+    await cel.getByRole('button', { name: 'Fazer check-in' }).tap();
     if (porEmail) {
       await cel.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor();
       await cel.locator('[name=codigo]').fill(await codigoDoEmail(email));
-      await cel.getByRole('button', { name: 'Confirmar check-in' }).click();
+      await cel.getByRole('button', { name: 'Confirmar check-in' }).tap();
     }
-    await cel.getByText('Obrigado pela visita ao Memorial Dom Bosco!').waitFor();
-    await cel.screenshot({ path: `${CAPTURAS}${w}-checkin-visitante.png` });
+    await cel.getByText(/Check-in feito, Visita!/).waitFor();
+    confere(!(await cel.getByText('Obrigado pela visita').count()), 'visitante agora aparece na Sala 06');
     await cel.context().close();
-    const lista = await p.evaluate(async (q) => (await (await fetch(`/api/memorial/alunos/?q=${encodeURIComponent(q)}`)).json()).total, nome);
-    confere(lista === 0, 'visitante não aparece na busca da Sala 06');
+    // na Sala 06, misturado com os ex-alunos, com a tag Visitante (e o filtro por ano o encontra)
+    await abrir(p, 'sala=6');
+    await p.getByRole('tab', { name: /Colegas/ }).click();
+    await resultados(p);
+    const cartao = p.locator('.tt-pc', { hasText: nome });
+    await cartao.waitFor({ timeout: 15_000 });
+    confere((await cartao.locator('.tt-tag--visitante').innerText()).toUpperCase() === 'VISITANTE', 'tag Visitante no cartão');
+    confere((await cartao.locator('.tt-pc__meta').innerText()) === 'Ingresso em 1994', 'ano de ingresso no cartão');
+    confere((await p.locator('.tt-pc .tt-tag--aluno').count()) > 0, 'ex-alunos com a tag Aluno na mesma lista');
+    const de1994 = await p.evaluate(async () => (await (await fetch('/api/memorial/alunos/?ano=1994')).json()).resultados.map((a) => a.nome));
+    confere(de1994.includes(nome), `filtro por ano: ${de1994}`);
+    await p.screenshot({ path: `${CAPTURAS}${w}-colegas-tags.png` });
+    await cartao.click();
+    await p.locator('.tt-pid__nome .tt-tag--visitante').waitFor();
+    confere((await p.locator('.tt-capa__tag').innerText()).toUpperCase().includes('TREINADOR DO TIME DE FUTSAL · 1994'), 'papel na capa do perfil');
+    confere((await p.locator('.tt-pid__meta').innerText()).includes('Ingresso em 1994'), 'ano de ingresso no perfil');
+    const abasPerfil = await p.locator('.tt-ptabs [role=tab]').allInnerTexts();
+    confere(abasPerfil.length === 3 && !abasPerfil.some((a) => /Colegas/i.test(a)), `visitante não tem Colegas da turma: ${abasPerfil}`);
+    await p.screenshot({ path: `${CAPTURAS}${w}-perfil-visitante.png` });
   });
 
   await verificar('tocar no campo de busca só abre o teclado (não filtra a década)', async () => {

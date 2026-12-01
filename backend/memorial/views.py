@@ -67,12 +67,12 @@ def _sala_ativa(numero):
 def alunos_visiveis():
     """Na Sala 06 só aparece quem está aprovado e deu consentimento no check-in, ou veio da ata da escola."""
     return Aluno.objects.filter(
-        Q(consentimento=True) | Q(da_ata=True), status=Aluno.Status.APROVADO, ano__isnull=False, visitante=False,
+        Q(consentimento=True) | Q(da_ata=True), status=Aluno.Status.APROVADO, ano__isnull=False,
     )
 
 
 def fotos_de_alunos():
-    """Fotos aprovadas de ex-alunos que aparecem na Sala 06 (os visitantes e os perfis ocultos ficam de fora)."""
+    """Fotos aprovadas de ex-alunos e visitantes que aparecem na Sala 06 (os perfis ocultos ficam de fora)."""
     return FotoAluno.objects.filter(status=FotoAluno.Status.APROVADA, aluno__in=alunos_visiveis())
 
 

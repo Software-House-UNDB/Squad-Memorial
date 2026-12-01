@@ -4,6 +4,7 @@
  * URLs de mídia são relativas (/media/...).
  */
 import type { RedeId } from './redes';
+import type { PapelId } from './papeis';
 
 /**
  * 'conteudo': sala com as 4 abas (Apresentação, Linha do tempo, Fotos, Vídeos).
@@ -123,6 +124,10 @@ export interface AlunoResumo {
   checkinEm: string;
   /** Check-in recente: selo NOVO e topo da lista. */
   novo: boolean;
+  /** Não foi aluno: `ano` é o de ingresso no Grupo Dom Bosco e não há turma. Ausente em servidores antigos. */
+  visitante?: boolean;
+  /** Só visitante: "Professor", "Secretaria", o texto de "Outros"… ou "". */
+  papel?: string;
 }
 
 export interface FotoAluno {
@@ -197,11 +202,15 @@ export interface ConfigCheckin {
 
 export interface DadosCheckin {
   nome: string;
-  /** Opcionais: em branco, a pessoa fica fora da Sala 06 (lá tudo é por ano e turma). */
+  /** Ex-aluno: ano em que estudou (opcional; em branco fica fora da Sala 06). Visitante: ano de ingresso (obrigatório). */
   ano: string;
+  /** Só ex-aluno (opcional). */
   turma: string;
-  /** Não estudou no Dom Bosco: ano e turma são ignorados e a pessoa não aparece na Sala 06. */
+  /** Não foi aluno: escolhe o papel e o ano de ingresso; aparece na Sala 06 com a tag Visitante. */
   visitante: boolean;
+  /** Só visitante: id de PAPEIS (dados/papeis.ts); "outro" pede `papelOutro`. */
+  papel: PapelId | '';
+  papelOutro: string;
   email: string;
   /** Uma rede social por pessoa (opcional); `usuario` é só o usuário, sem endereço nem arroba. */
   rede: RedeId | '';

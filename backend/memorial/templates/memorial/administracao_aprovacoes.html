@@ -90,8 +90,8 @@
               <tr>
                 <td data-rotulo="Selecionar"><input type="checkbox" name="selecionados" value="{{ a.pk }}" aria-label="Selecionar {{ a.nome }}"></td>
                 <td data-rotulo="Nome"><strong>{{ a.nome }}</strong></td>
-                <td class="num" data-rotulo="Ano">{% if a.visitante %}Visitante{% else %}{{ a.ano|default:"—" }}{% endif %}</td>
-                <td data-rotulo="Turma">{{ a.turma|default:"—" }}</td>
+                <td class="num" data-rotulo="Ano">{{ a.ano|default:"—" }}</td>
+                <td data-rotulo="Turma">{% if a.visitante %}Visitante{% if a.papel_texto %} · {{ a.papel_texto }}{% endif %}{% else %}{{ a.turma|default:"—" }}{% endif %}</td>
                 <td data-rotulo="Redes">{% for r in a.redes.all %}{% if not forloop.first %}<br>{% endif %}{{ r.rotulo }}: {{ r.exibir }}{% empty %}Nenhuma{% endfor %}</td>
                 <td class="num" data-rotulo="Fotos">{{ a.qtd_fotos }}</td>
                 <td class="num" data-rotulo="Check-in">{{ a.checkin_em|date:"d/m/Y H:i" }}</td>

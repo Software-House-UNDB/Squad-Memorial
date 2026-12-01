@@ -14,6 +14,7 @@ import { quiosque } from '../config/quiosque';
 import { CODIGO_DEMO } from '../dados/demo';
 import { fonte } from '../dados/fonte';
 import { AS_PRINCIPAIS, MAIS_REDES, normalizarRede, redePorId, type RedeId } from '../dados/redes';
+import { PAPEIS } from '../dados/papeis';
 import { dois, SALAS_PADRAO } from '../dados/salas';
 import type { ConfigCheckin, DadosCheckin, ErrosCheckin, ResultadoCheckin } from '../dados/tipos';
 import { separarTermo, TERMO_PADRAO } from '../dados/termo';
@@ -25,12 +26,13 @@ import { reduzirFoto } from './reduzir';
 interface Feito {
   nome: string;
   fotos: number;
-  /** Aparece na Sala 06 (tem ano e não é visitante). */
+  /** Aparece na Sala 06 (tem ano; visitante sempre tem o de ingresso). */
   naSala: boolean;
+  visitante: boolean;
 }
 
 const VAZIO: DadosCheckin = {
-  nome: '', ano: '', turma: '', visitante: false, email: '', rede: '', usuario: '', consentimento: false, fotos: [], site: '',
+  nome: '', ano: '', turma: '', visitante: false, papel: '', papelOutro: '', email: '', rede: '', usuario: '', consentimento: false, fotos: [], site: '',
 };
 
 const PADRAO: ConfigCheckin = {
@@ -113,6 +115,7 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
   const codigoPedido = useRef<{ email: string; em: number } | null>(null);
   const [avisoCodigo, setAvisoCodigo] = useState('');
   const idRede = useId();
+  const idPapel = useId();
   const rede = d.rede ? redePorId(d.rede) : null;
 
   const anos: number[] = [];
@@ -170,7 +173,7 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
       const r = await fonte.checkinDireto(dados);
       setEnviando(false);
       if (r.ok) {
-        aoConcluir({ nome: dados.nome.trim().split(/\s+/)[0], fotos: dados.fotos.length, naSala: !dados.visitante && !!dados.ano });
+        aoConcluir({ nome: dados.nome.trim().split(/\s+/)[0], fotos: dados.fotos.length, naSala: !!dados.ano, visitante: dados.visitante });
         window.scrollTo({ top: 0 });
       } else {
         setErros(r.erros);
@@ -204,7 +207,7 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
   const confirmar = async (codigo: string): Promise<ResultadoCheckin> => {
     const r = await fonte.checkin(d, codigo);
     if (r.ok) {
-      aoConcluir({ nome: d.nome.trim().split(/\s+/)[0], fotos: d.fotos.length, naSala: !d.visitante && !!d.ano });
+      aoConcluir({ nome: d.nome.trim().split(/\s+/)[0], fotos: d.fotos.length, naSala: !!d.ano, visitante: d.visitante });
       window.scrollTo({ top: 0 });
     }
     return r;
@@ -246,8 +249,8 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
     <form ref={form} className="ck-form" onSubmit={enviar} noValidate>
       <h1 className="serif">Registre sua passagem</h1>
       <p className="ck-dica">
-        Ex-alunos aparecem na Sala 06 (Alunos) do Memorial; visitantes também podem fazer o{' '}
-        <span className="sem-quebra">check-in</span>. O <span className="sem-quebra">e-mail</span> nunca é mostrado.
+        Ex-alunos e visitantes aparecem na Sala 06 (Alunos) do Memorial. O{' '}
+        <span className="sem-quebra">e-mail</span> nunca é mostrado.
       </p>
 
       <Campo rotulo="Nome completo" erro={erros.nome}>
@@ -262,9 +265,45 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
         <input type="checkbox" name="visitante" checked={d.visitante} onChange={(e) => campo('visitante', e.target.checked)} />
         <span>
           <b>Sou visitante</b>
-          <small>Não estudei no Dom Bosco</small>
+          <small>Não fui aluno: fui professor, trabalhei na escola…</small>
         </span>
       </label>
+
+      {d.visitante && (
+        <>
+          <fieldset className={['ck-campo', 'ck-papel', erros.papel && 'is-erro'].filter(Boolean).join(' ')}
+            aria-describedby={`${idPapel}-erro`}>
+            <legend>O que você foi no Dom Bosco?</legend>
+            <div className="ck-papel__grupo">
+              {PAPEIS.map((p) => (
+                <label key={p.id} className="ck-papel__op">
+                  <input type="radio" name="papel" value={p.id} checked={d.papel === p.id}
+                    aria-invalid={!!erros.papel} onChange={() => campo('papel', p.id)} />
+                  <span>{p.rotulo}</span>
+                </label>
+              ))}
+            </div>
+            <span id={`${idPapel}-erro`} className="ck-erro" role="alert">{erros.papel}</span>
+          </fieldset>
+          {d.papel === 'outro' && (
+            <Campo rotulo="Conte o que você foi" erro={erros.papelOutro} ajuda="Aparece no seu perfil, na Sala 06.">
+              {(id, desc) => (
+                <input id={id} name="papelOutro" aria-describedby={desc} aria-invalid={!!erros.papelOutro}
+                  placeholder="Ex.: Treinador do time de futsal" autoComplete="off" autoCapitalize="sentences"
+                  enterKeyHint="next" maxLength={60} value={d.papelOutro} onChange={(e) => campo('papelOutro', e.target.value)} />
+              )}
+            </Campo>
+          )}
+          <Campo rotulo="Ano em que entrou no Grupo Dom Bosco" erro={erros.ano} ajuda="Na Sala 06 você aparece por esse ano.">
+            {(id, desc) => (
+              <select id={id} name="ano" aria-describedby={desc} aria-invalid={!!erros.ano} value={d.ano} onChange={(e) => campo('ano', e.target.value)}>
+                <option value="">Escolha o ano</option>
+                {anos.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            )}
+          </Campo>
+        </>
+      )}
 
       {!d.visitante && (
       <div className="ck-dois">
@@ -335,9 +374,9 @@ function Formulario({ config, termo, aoRecarregarTermo, aoConcluir }: PropsFormu
       {folha && <FolhaRedes aoEscolher={fecharFolha} aoFechar={() => fecharFolha()} />}
 
       <Campo
-        rotulo={d.visitante ? `Fotos da visita (opcional, até ${MAX_FOTOS})` : `Fotos da sua época (opcional, até ${MAX_FOTOS})`}
+        rotulo={`Fotos da sua época (opcional, até ${MAX_FOTOS})`}
         erro={erros.fotos}
-        ajuda={d.visitante ? 'Ficam com a equipe do Memorial.' : 'Aparecem no seu perfil depois da aprovação da equipe.'}
+        ajuda="Aparecem no seu perfil e na aba Fotos da Sala 06 depois da aprovação da equipe."
       >
         {(id, desc) => (
           <div className="ck-fotos">
@@ -556,7 +595,7 @@ function Miniatura({ arquivo, aoRemover }: { arquivo: File; aoRemover: () => voi
 }
 
 /** Onde e quando o visitante vai se ver: com "aprovar perfis" ligado, nada aparece antes da equipe aprovar. */
-export function textoSucesso(aprovarPerfis: boolean, fotos: number, naSala = true): string {
+export function textoSucesso(aprovarPerfis: boolean, fotos: number, naSala = true, visitante = false): string {
   if (!naSala) {
     return fotos
       ? 'Obrigado pela visita ao Memorial Dom Bosco! Suas fotos ficam com a equipe do Memorial.'
@@ -567,19 +606,18 @@ export function textoSucesso(aprovarPerfis: boolean, fotos: number, naSala = tru
       ? 'Seu perfil e suas fotos aparecem na Sala 06 (Alunos) assim que a equipe do Memorial aprovar.'
       : 'Seu perfil aparece na Sala 06 (Alunos) assim que a equipe do Memorial aprovar.';
   }
-  return fotos
-    ? 'Na Sala 06 (Alunos), seus colegas já encontram você pelo nome. Suas fotos aparecem depois da aprovação da equipe.'
-    : 'Na Sala 06 (Alunos), seus colegas já encontram você pelo nome.';
+  const quem = visitante ? 'Na Sala 06 (Alunos), ex-alunos e colegas já encontram você pelo nome.' : 'Na Sala 06 (Alunos), seus colegas já encontram você pelo nome.';
+  return fotos ? `${quem} Suas fotos aparecem depois da aprovação da equipe.` : quem;
 }
 
-function Sucesso({ nome, fotos, naSala, aprovarPerfis }: Feito & { aprovarPerfis: boolean }) {
+function Sucesso({ nome, fotos, naSala, visitante, aprovarPerfis }: Feito & { aprovarPerfis: boolean }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => titulo.current?.focus(), []);
   return (
     <div className="ck-ok" role="status">
       <div className="ck-ok__selo"><Icone nome="check" tamanho={48} traco={2.2} cor="var(--dourado)" /></div>
       <h1 className="serif" ref={titulo} tabIndex={-1}>Check-in feito, {nome}!</h1>
-      <p>{textoSucesso(aprovarPerfis, fotos, naSala)}</p>
+      <p>{textoSucesso(aprovarPerfis, fotos, naSala, visitante)}</p>
       <section className="ck-ok__percurso" aria-labelledby="ck-percurso">
         <h2 id="ck-percurso" className="serif">Comece pela Sala 01 (Fundação)</h2>
         <ol>

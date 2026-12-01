@@ -179,6 +179,7 @@ class Command(BaseCommand):
             redes = {rede: endereco.split("/", 1)[1] for rede, endereco in p.get("social", [])}
             aluno = Aluno(
                 nome=p["name"], ano=p["year"], turma=p["turma"],
+                visitante=p.get("visitante", False), papel=p.get("papel", ""), papel_outro=p.get("papelOutro", ""),
                 instagram=redes.get("insta", ""), facebook=redes.get("fb", ""),
                 consentimento=True, consentimento_em=agora, consentimento_versao=config.termo_versao,
                 checkin_em=timezone.make_aware(datetime.combine(agora.date() - timedelta(days=atras), time(10 + i % 8, 15))),
@@ -193,7 +194,8 @@ class Command(BaseCommand):
                     aluno=aluno, imagem=imagem_exemplo(1200, 900, TONS[(i * 3 + j) % len(TONS)], semente=i * 10 + j),
                     legenda=legenda, ano=ano, status=FotoAluno.Status.APROVADA,
                 )
-        self.stdout.write(f"Sala 06: {len(dados['people'])} ex-alunos de exemplo.")
+        visitantes = sum(1 for p in dados["people"] if p.get("visitante"))
+        self.stdout.write(f"Sala 06: {len(dados['people']) - visitantes} ex-alunos e {visitantes} visitantes de exemplo.")
 
     def carregar_videos(self, dados):
         if not shutil.which("ffmpeg"):

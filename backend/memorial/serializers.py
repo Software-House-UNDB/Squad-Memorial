@@ -76,7 +76,8 @@ def montar_foto_de_aluno(f):
     O id fica negativo para nunca coincidir com o de uma Foto da sala; sem ano na foto, vale o ano de formatura.
     """
     a = f.aluno
-    turma = f" · Turma {a.turma}" if a.turma else ""
+    quem = (a.papel_texto or "Visitante") if a.visitante else (f"Turma {a.turma}" if a.turma else "")
+    turma = f" · {quem}" if quem else ""
     return {
         "id": -f.pk, "ano": f.ano or a.ano, "legenda": f.legenda or f"Lembrança de {a.nome}",
         "credito": f"Enviada por {a.nome} ({a.ano}{turma})", "alt": f.legenda or f"Foto enviada por {a.nome}",
@@ -97,6 +98,8 @@ def montar_video(v):
 def montar_aluno_resumo(a: Aluno):
     return {
         "id": a.pk, "nome": a.nome, "ano": a.ano, "turma": a.turma, "foto": _url(a.foto),
+        # visitante: não foi aluno; "ano" é o de ingresso no Grupo Dom Bosco e "papel" diz o que foi (ou "")
+        "visitante": a.visitante, "papel": a.papel_texto,
         "checkinEm": timezone.localtime(a.checkin_em).isoformat(), "novo": a.novo,
     }
 
@@ -151,6 +154,9 @@ MSG = {
     "nome": "Escreva nome e sobrenome.",
     "ano": "Escolha o ano em que estudou.",
     "turma": "Informe a turma, por exemplo 3º A.",
+    "ano_ingresso": "Escolha o ano em que entrou no Grupo Dom Bosco.",
+    "papel": "Escolha o que você foi no Dom Bosco.",
+    "papel_outro": "Conte em poucas palavras o que você foi no Dom Bosco.",
     "email": "Informe um e-mail válido, por exemplo nome@email.com.",
     "instagram": "Confira o Instagram: só o nome de usuário, sem espaços.",
     "facebook": "Confira o Facebook: só o nome de usuário ou o endereço do perfil.",
@@ -169,12 +175,17 @@ def _so_usuario(valor, dominio):
 
 class CheckinSerializer(serializers.Serializer):
     nome = serializers.CharField(max_length=120, allow_blank=True, error_messages={"max_length": MSG["nome"]})
-    # Ano e turma são opcionais; "visitante" (não estudou no Dom Bosco) ignora os dois.
+    # Ex-aluno: ano e turma opcionais. Visitante (não foi aluno): ano de ingresso no Grupo Dom Bosco e papel
+    # obrigatórios, sem turma; papel "outro" pede o texto em papel_outro.
     ano = serializers.CharField(max_length=4, required=False, allow_blank=True, default="")
     turma = serializers.CharField(
         max_length=30, required=False, allow_blank=True, default="", error_messages={"max_length": MSG["turma"]},
     )
     visitante = serializers.BooleanField(required=False, default=False)
+    papel = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    papel_outro = serializers.CharField(
+        max_length=60, required=False, allow_blank=True, default="", error_messages={"max_length": MSG["papel_outro"]},
+    )
     email = serializers.CharField(max_length=254, allow_blank=True)
     instagram = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     facebook = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
@@ -262,7 +273,21 @@ class CheckinSerializer(serializers.Serializer):
 
     def validate(self, dados):
         if dados.get("visitante"):
-            dados["ano"], dados["turma"] = None, ""
+            erros = {}
+            if dados.get("ano") is None:
+                erros["ano"] = MSG["ano_ingresso"]
+            papel = (dados.get("papel") or "").strip()
+            outro = re.sub(r"\s+", " ", dados.get("papel_outro") or "").strip()
+            if papel not in Aluno.Papel.values:
+                erros["papel"] = MSG["papel"]
+            elif papel == Aluno.Papel.OUTRO and len(outro) < 3:
+                erros["papel_outro"] = MSG["papel_outro"]
+            if erros:
+                raise serializers.ValidationError(erros)
+            dados["turma"], dados["papel"] = "", papel
+            dados["papel_outro"] = outro if papel == Aluno.Papel.OUTRO else ""
+        else:
+            dados["papel"], dados["papel_outro"] = "", ""
         if dados.get("redes") is None:
             # Já validados em validate_instagram e validate_facebook. O Facebook fica como veio (pode ter caminho e ?id=).
             dados["redes"] = [
@@ -305,6 +330,8 @@ def registrar_checkin(dados, imagens, config: ConfiguracaoMemorial, url_painel):
         "nome": dados["nome"],
         "turma": dados["turma"],
         "visitante": bool(dados.get("visitante")),
+        "papel": dados.get("papel", ""),
+        "papel_outro": dados.get("papel_outro", ""),
         "instagram": dados["instagram"],
         "facebook": dados["facebook"],
         "consentimento": True,
@@ -319,7 +346,8 @@ def registrar_checkin(dados, imagens, config: ConfiguracaoMemorial, url_painel):
     try:
         with sem_registro(), transaction.atomic():
             # Quem está na ata da escola já tem cadastro: o check-in completa esse, não cria outro.
-            aluno = cadastro_da_ata(dados["nome"], dados["ano"])
+            # Visitante não foi aluno: nunca completa um cadastro da ata.
+            aluno = None if campos["visitante"] else cadastro_da_ata(dados["nome"], dados["ano"])
             da_ata = aluno is not None
             if da_ata:
                 for campo, valor in campos.items():

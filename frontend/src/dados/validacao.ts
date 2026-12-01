@@ -8,6 +8,9 @@ import type { DadosCheckin, ErrosCheckin } from './tipos';
 export const MENSAGENS = {
   nome: 'Escreva nome e sobrenome.',
   ano: 'Escolha o ano em que estudou.',
+  anoIngresso: 'Escolha o ano em que entrou no Grupo Dom Bosco.',
+  papel: 'Escolha o que você foi no Dom Bosco.',
+  papelOutro: 'Conte em poucas palavras o que você foi no Dom Bosco.',
   email: 'Informe um e-mail válido, por exemplo nome@email.com.',
   redeSemEscolha: 'Escolha qual é a rede social.',
   redeInvalida: (rotulo: string) => `Confira o usuário: ele não parece ser do ${rotulo}.`,
@@ -23,9 +26,16 @@ export function validarCheckin(d: DadosCheckin, anoInicial: number, anoAtual: nu
   const erros: ErrosCheckin = {};
   const partes = d.nome.trim().split(/\s+/).filter((p) => /\p{L}/u.test(p));
   if (partes.length < 2 || partes.join(' ').length < 4) erros.nome = MENSAGENS.nome;
-  // ano e turma são opcionais; o ano, se escolhido, precisa estar no intervalo da escola
+  // Ex-aluno: ano e turma opcionais. Visitante: papel e ano de ingresso obrigatórios ("Outros" pede o texto).
   const ano = Number(d.ano);
-  if (!d.visitante && d.ano && (!Number.isInteger(ano) || ano < anoInicial || ano > anoAtual)) erros.ano = MENSAGENS.ano;
+  const anoForaDoIntervalo = !Number.isInteger(ano) || ano < anoInicial || ano > anoAtual;
+  if (d.visitante) {
+    if (!d.papel) erros.papel = MENSAGENS.papel;
+    else if (d.papel === 'outro' && d.papelOutro.replace(/\s+/g, ' ').trim().length < 3) erros.papelOutro = MENSAGENS.papelOutro;
+    if (!d.ano || anoForaDoIntervalo) erros.ano = MENSAGENS.anoIngresso;
+  } else if (d.ano && anoForaDoIntervalo) {
+    erros.ano = MENSAGENS.ano;
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) erros.email = MENSAGENS.email;
   // Rede escolhida sem usuário é ignorada; usuário sem rede, ou que não é daquela rede, é erro.
   const { rede, usuario } = normalizarRede(d.rede, d.usuario);
@@ -41,4 +51,4 @@ export function validarCheckin(d: DadosCheckin, anoInicial: number, anoAtual: nu
 }
 
 /** Ordem dos campos no formulário: o primeiro com erro recebe o foco. */
-export const ORDEM_CAMPOS = ['nome', 'ano', 'turma', 'email', 'rede', 'fotos', 'consentimento'] as const;
+export const ORDEM_CAMPOS = ['nome', 'papel', 'papelOutro', 'ano', 'turma', 'email', 'rede', 'fotos', 'consentimento'] as const;

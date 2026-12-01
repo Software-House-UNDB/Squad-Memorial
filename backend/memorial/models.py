@@ -330,6 +330,14 @@ class Aluno(Timestamped):
         CHECKIN = "checkin", "Check-in pelo celular"
         IMPORTADO = "importado", "Importado pela equipe"
 
+    class Papel(models.TextChoices):
+        PROFESSOR = "professor", "Professor"
+        DIRETOR = "diretor", "Diretor"
+        COORDENADOR = "coordenador", "Coordenador"
+        SECRETARIA = "secretaria", "Secretaria"
+        FUNCIONARIO = "funcionario", "Trabalhou no Dom Bosco"
+        OUTRO = "outro", "Outros"
+
     class Status(models.TextChoices):
         PENDENTE = "pendente", "Pendente"
         APROVADO = "aprovado", "Aprovado (aparece na Sala 06)"
@@ -337,14 +345,23 @@ class Aluno(Timestamped):
 
     nome = models.CharField(max_length=120)
     nome_busca = models.CharField(max_length=120, editable=False, db_index=True)
-    # Opcionais: visitante (quem não estudou na escola) e ex-aluno que não lembra o ano fazem check-in sem eles.
-    # Só aparece na Sala 06 quem tem ano e não é visitante (views.alunos_visiveis).
+    # Ex-aluno: ano em que estudou (opcional) e turma. Visitante: ano de ingresso no Grupo Dom Bosco, sem turma.
+    # Só aparece na Sala 06 quem tem ano (views.alunos_visiveis); alunos e visitantes ficam misturados, com tag.
     ano = models.PositiveSmallIntegerField(
-        "ano em que estudou", null=True, blank=True, validators=[MinValueValidator(ANO_MINIMO)],
+        "ano", null=True, blank=True, validators=[MinValueValidator(ANO_MINIMO)],
+        help_text="Ex-aluno: ano em que estudou. Visitante: ano de ingresso no Grupo Dom Bosco.",
     )
     turma = models.CharField(max_length=30, blank=True)
     visitante = models.BooleanField(
-        default=False, help_text="Marcou no check-in que é visitante (não estudou no Dom Bosco). Não aparece na Sala 06.",
+        default=False,
+        help_text="Marcou no check-in que é visitante (não foi aluno). Aparece na Sala 06 com a tag Visitante e o papel.",
+    )
+    papel = models.CharField(
+        "papel do visitante", max_length=12, choices=Papel.choices, blank=True,
+        help_text="Só para visitantes: o que a pessoa foi no Dom Bosco. Aparece no perfil da Sala 06.",
+    )
+    papel_outro = models.CharField(
+        "papel (outros)", max_length=60, blank=True, help_text='Texto livre quando o papel é "Outros".',
     )
     turma_chave = models.CharField(max_length=30, editable=False, db_index=True)
     email = models.EmailField("e-mail", blank=True, help_text="Privado. Só aparece aqui no admin.")
@@ -385,7 +402,7 @@ class Aluno(Timestamped):
 
     def __str__(self):
         if self.visitante:
-            return f"{self.nome} (visitante)"
+            return f"{self.nome} ({self.papel_texto or 'visitante'})"
         return f"{self.nome} ({self.ano or 'sem ano'}, {self.turma or 'sem turma'})"
 
     def save(self, *args, **kwargs):
@@ -394,15 +411,28 @@ class Aluno(Timestamped):
         self.turma = re.sub(r"\s+", " ", self.turma or "").strip()
         self.turma_chave = chave_turma(self.turma)
         self.email = (self.email or "").strip().lower()
+        if not self.visitante:
+            self.papel = ""
+        self.papel_outro = re.sub(r"\s+", " ", self.papel_outro or "").strip() if self.papel == self.Papel.OUTRO else ""
         if _arquivo_mudou(self, "foto") and self.foto:
             self.foto, _, _ = gerar_versao_imagem(self.foto, 480)
         super().save(*args, **kwargs)
 
     @property
+    def papel_texto(self):
+        """ "Professor", "Trabalhou no Dom Bosco", o texto livre de "Outros", ou "" (aluno, ou visitante sem papel)."""
+        if not self.visitante or not self.papel:
+            return ""
+        if self.papel == self.Papel.OUTRO:
+            return self.papel_outro or "Outros"
+        return self.Papel(self.papel).label
+
+    @property
     def ano_e_turma(self):
-        """Para o painel: "1990 · Turma 301", "Visitante" ou o que houver."""
+        """Para o painel: "1990 · Turma 301", "Visitante · Professor · ingresso 1995" ou o que houver."""
         if self.visitante:
-            return "Visitante"
+            partes = ["Visitante", self.papel_texto, f"ingresso {self.ano}" if self.ano else ""]
+            return " · ".join(p for p in partes if p)
         partes = [str(self.ano) if self.ano else "", f"Turma {self.turma}" if self.turma else ""]
         return " · ".join(p for p in partes if p) or "Sem ano e turma"
 
