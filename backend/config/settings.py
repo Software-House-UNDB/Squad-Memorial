@@ -47,6 +47,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "memorial.perfis.OperadorForaDoAdmin",
     "memorial.registro.RegistroMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -110,7 +111,11 @@ FILE_UPLOAD_TEMP_DIR = os.environ.get("DJANGO_UPLOAD_TEMP_DIR") or None
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Aviso de aprovação pendente aos administradores. Sem EMAIL_HOST, nada é enviado (o painel mostra igual).
+# Aviso de aprovação pendente: vai só para a caixa do Memorial (não para o e-mail de cada administrador).
+# Vários endereços: separe por vírgula. Sem EMAIL_HOST, nada é enviado (o painel mostra igual).
+MEMORIAL_EMAIL_AVISOS = [
+    e.strip().lower() for e in os.environ.get("MEMORIAL_EMAIL_AVISOS", "memorial@dbosco.com.br").split(",") if e.strip()
+]
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or "587")
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")

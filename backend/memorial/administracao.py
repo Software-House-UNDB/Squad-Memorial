@@ -200,18 +200,20 @@ def decidir_cadastros(request):
 @require_POST
 @_exige(CONFIGURAR)
 def email_teste(request):
-    """Confere o SMTP do servidor mandando uma mensagem a quem clicou. Mostra o erro do servidor, se houver."""
+    """Confere o SMTP mandando uma mensagem para a caixa que recebe os avisos. Mostra o erro do servidor, se houver."""
+    para = destinatarios()
     if not email_configurado():
         messages.error(request, "O e-mail não está configurado no servidor (EMAIL_HOST vazio).")
-    elif not request.user.email:
-        messages.error(request, "Seu usuário não tem e-mail cadastrado. Cadastre em Admin do Django › Usuários.")
+    elif not para:
+        messages.error(request, "Nenhum endereço recebe os avisos (MEMORIAL_EMAIL_AVISOS vazio no servidor).")
     else:
         try:
-            enviar_teste(request.user.email, request.build_absolute_uri(reverse("administracao_aprovacoes")))
+            for email in para:
+                enviar_teste(email, request.build_absolute_uri(reverse("administracao_aprovacoes")))
         except ErroEmail as exc:
             messages.error(request, f"O e-mail de teste não foi enviado: {exc}")
         else:
-            messages.success(request, f"E-mail de teste enviado para {request.user.email}. Confira a caixa de entrada e o spam.")
+            messages.success(request, f"E-mail de teste enviado para {', '.join(para)}. Confira a caixa de entrada e o spam.")
     return redirect("administracao_aprovacoes")
 
 

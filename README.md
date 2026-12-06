@@ -182,12 +182,13 @@ o perfil aparece na Sala 06 logo depois do check-in, e a tela avisa isso. As fot
 
 - com o painel aberto: número no menu e no título da aba, e uma faixa "Chegou 1 item novo" (consulta a cada 30 s, sem recarregar a tela
   nem perder a seleção);
-- por e-mail, com as fotos em anexo e o link do painel, a cada check-in que deixar algo pendente. Vai para os superusuários e o grupo
-  **Administrativo**, no e-mail de cada usuário. Usa o mesmo `EMAIL_HOST` do código de confirmação do check-in (ver `.env.example`),
+- por e-mail, com as fotos em anexo e o link do painel, a cada check-in que deixar algo pendente. Vai **só para a caixa do Memorial**,
+  `memorial@dbosco.com.br` (mude com `MEMORIAL_EMAIL_AVISOS` no `.env`; vários endereços separados por vírgula). Os e-mails dos
+  administradores e operadores não recebem. Usa o mesmo `EMAIL_HOST` do código de confirmação do check-in (ver `.env.example`),
   que é obrigatório.
-  Porta 587 usa `EMAIL_USE_TLS=1`; porta 465 usa `EMAIL_USE_SSL=1`. A tela de aprovações diz quantas pessoas recebem o aviso (e avisa se
-  ninguém tem e-mail cadastrado) e tem o botão **Enviar e-mail de teste para mim** (para quem pode alterar a configuração), que mostra o erro
-  do servidor de e-mail se o envio falhar. Pelo terminal: `docker compose exec backend python manage.py testar_email [destinatário]`.
+  Porta 587 usa `EMAIL_USE_TLS=1`; porta 465 usa `EMAIL_USE_SSL=1`. A tela de aprovações mostra para onde vai o aviso e tem o botão
+  **Enviar e-mail de teste para memorial@dbosco.com.br** (para quem pode alterar a configuração), que mostra o erro do servidor de e-mail
+  se o envio falhar. Pelo terminal: `docker compose exec backend python manage.py testar_email [destinatário]`.
 
 ### Entradas e saídas (`/administracao/registro/`)
 
@@ -204,9 +205,23 @@ check-ins e fotos foram trazidos. Não existe check-out de visitantes: a saída 
 
 ### Dar acesso a alguém
 
-Em Admin › Usuários, crie o usuário, marque **Membro da equipe**, preencha o **e-mail** (para receber os avisos) e inclua no grupo
-**Administrativo**, criado sozinho pelas migrações. O grupo aprova fotos e cadastros, edita ex-alunos e vê as entradas e saídas; não altera o conteúdo das
-salas, e o menu do painel mostra só o que cada usuário pode acessar. Para liberar mais, dê as permissões do modelo no usuário ou no grupo.
+| Perfil | O que faz | Admin do Django (`/admin/`) |
+|---|---|---|
+| **Administrador** (superusuário) | tudo: salas, fotos das salas, configuração dos totens, usuários | sim |
+| **Administrativo** (grupo) | aprova fotos e cadastros, edita ex-alunos, vê as entradas e saídas | sim, só com essas permissões |
+| **Operador** (grupo) | só o painel `/administracao/`: aprova cadastros e fotos dos ex-alunos, edita ex-alunos, vê as entradas e saídas | **não**: qualquer página do `/admin/` volta para o painel |
+
+O operador não vê nem altera salas, fotos das salas, vídeos, décadas ou a configuração dos totens. Os grupos são criados pelas migrações;
+a cada `migrate` o grupo Operador volta a ter exatamente as permissões dele, mesmo que alguém tenha dado outras pelo admin.
+
+**Criar um operador** (pede a senha duas vezes; rodar de novo troca a senha):
+
+```bash
+docker compose exec backend python manage.py criar_operador maria --email maria@dbosco.com.br --nome "Maria Silva"
+```
+
+Pelo Admin também dá: em Admin › Usuários, crie o usuário, marque **Membro da equipe** e inclua **só** no grupo **Operador** (ou
+**Administrativo**). O menu do painel mostra só o que cada usuário pode acessar.
 
 ## API (`/api/memorial/`)
 

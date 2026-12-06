@@ -15,7 +15,7 @@
   <img class="topo__marca" src="{% static 'memorial/marcas/assinatura-dourada.png' %}" alt="Memorial Dom Bosco Maria Izabel Rodrigues">
   <div class="topo__acoes">
     <span class="topo__usuario">{{ request.user.get_username }}</span>
-    <a href="{% url 'admin:index' %}">Admin do Django</a>
+    {% if not request.operador %}<a href="{% url 'admin:index' %}">Admin do Django</a>{% endif %}
     <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit" class="link">Sair</button></form>
   </div>
 </header>

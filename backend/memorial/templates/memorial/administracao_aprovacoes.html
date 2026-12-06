@@ -7,15 +7,14 @@
   {% if not email_configurado %}
     <p>O aviso por e-mail está desligado: as novidades aparecem só neste painel, enquanto ele estiver aberto. Para ligar, configure <code>EMAIL_HOST</code> no servidor.</p>
   {% elif not destinatarios %}
-    <p class="nota--destaque">O e-mail está configurado, mas nenhum superusuário ou membro do grupo Administrativo tem e-mail cadastrado: ninguém recebe o aviso. Cadastre o e-mail no usuário (Admin do Django › Usuários).</p>
+    <p class="nota--destaque">O e-mail está configurado, mas nenhum endereço recebe o aviso: preencha <code>MEMORIAL_EMAIL_AVISOS</code> no servidor.</p>
   {% else %}
-    <p>A cada envio com algo para aprovar, {{ destinatarios|length }} pessoa{{ destinatarios|length|pluralize }} da equipe recebe{{ destinatarios|length|pluralize:"m" }} um e-mail, com as fotos.</p>
+    <p>A cada envio com algo para aprovar, o aviso vai para <strong>{{ destinatarios|join:", " }}</strong>, com as fotos.</p>
   {% endif %}
-  {% if email_configurado and pode_testar_email %}
+  {% if email_configurado and destinatarios and pode_testar_email %}
     <form method="post" action="{% url 'administracao_email_teste' %}" class="em-linha">
       {% csrf_token %}
-      <button type="submit" class="botao">Enviar e-mail de teste para mim</button>
-      {% if not request.user.email %}<span>Seu usuário não tem e-mail cadastrado.</span>{% endif %}
+      <button type="submit" class="botao">Enviar e-mail de teste para {{ destinatarios|join:", " }}</button>
     </form>
   {% endif %}
 </div>

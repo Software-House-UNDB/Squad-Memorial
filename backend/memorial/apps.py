@@ -2,24 +2,27 @@ from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 
 
-def _criar_grupo_administrativo(sender, **kwargs):
-    """Grupo pronto para o administrativo: aprova fotos e cadastros e vê as entradas e saídas.
+def _criar_grupos(sender, **kwargs):
+    """Grupos prontos da equipe (perfis.py): Administrativo e Operador. Nenhum altera o conteúdo das salas.
 
-    Não altera o conteúdo das salas.
+    A cada migrate as permissões são repostas. O Operador fica exatamente com as dele (o que alguém tiver dado a
+    mais é tirado, para ele nunca mexer nas salas); o Administrativo só ganha o que faltar.
     """
     from django.contrib.auth.models import Group, Permission
     from django.db import connection
 
+    from .perfis import GRUPO_OPERADOR, PERMISSOES
+
     if Group._meta.db_table not in connection.introspection.table_names():
         return  # migração parcial, antes das tabelas do auth
 
-    grupo, _ = Group.objects.get_or_create(name="Administrativo")
-    codigos = [
-        "view_registro", "view_fotoaluno", "change_fotoaluno", "view_aluno", "change_aluno",
-        # as redes do ex-aluno são editadas junto com o cadastro dele
-        "view_redesocial", "add_redesocial", "change_redesocial", "delete_redesocial",
-    ]
-    grupo.permissions.add(*Permission.objects.filter(content_type__app_label="memorial", codename__in=codigos))
+    for nome, codigos in PERMISSOES.items():
+        grupo, _ = Group.objects.get_or_create(name=nome)
+        permissoes = Permission.objects.filter(content_type__app_label="memorial", codename__in=codigos)
+        if nome == GRUPO_OPERADOR:
+            grupo.permissions.set(permissoes)
+        else:
+            grupo.permissions.add(*permissoes)
 
 
 class MemorialConfig(AppConfig):
@@ -30,4 +33,4 @@ class MemorialConfig(AppConfig):
     def ready(self):
         from . import signals  # noqa: F401
 
-        post_migrate.connect(_criar_grupo_administrativo, sender=self)
+        post_migrate.connect(_criar_grupos, sender=self)
