@@ -7,16 +7,13 @@ configurado nada é enviado. Uma falha no envio nunca derruba o check-in do visi
 import logging
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core.mail import get_connection
-from django.db.models import Q
 
 from .emails import montar
 from .models import Aluno, Registro
 from .registro import SISTEMA, registrar
 
 log = logging.getLogger(__name__)
-GRUPO_ADMINISTRATIVO = "Administrativo"
 
 
 class ErroEmail(Exception):
@@ -69,9 +66,9 @@ def enviar_teste(para, url_painel):
 
 
 def destinatarios():
-    usuarios = get_user_model().objects.filter(is_active=True).exclude(email="")
-    usuarios = usuarios.filter(Q(is_superuser=True) | Q(groups__name=GRUPO_ADMINISTRATIVO)).distinct()
-    return sorted(set(usuarios.values_list("email", flat=True)))
+    """Quem recebe o aviso de foto ou cadastro para aprovar: só a caixa do Memorial (MEMORIAL_EMAIL_AVISOS,
+    memorial@dbosco.com.br por padrão). Os e-mails dos administradores e operadores não recebem mais."""
+    return sorted(set(settings.MEMORIAL_EMAIL_AVISOS))
 
 
 def avisar_equipe(aluno, fotos, novo, url_painel):

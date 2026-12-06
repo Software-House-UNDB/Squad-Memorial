@@ -21,7 +21,7 @@ from django.contrib.auth.models import Group, Permission, User
 from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from PIL import Image
@@ -1079,10 +1079,11 @@ class AprovacaoTests(Base):
         self.assertEqual(avisos_a_equipe(), [])
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
-    def test_email_com_a_foto_para_quem_aprova(self):
+    def test_email_com_a_foto_so_para_a_caixa_do_memorial(self):
+        # administradores e operadores com e-mail não recebem: só memorial@dbosco.com.br
         User.objects.create_user("comum", email="comum@escola.test", password="senha-longa-1", is_staff=True)
         self.checkin_foto(2)
-        self.assertEqual(sorted(m.to[0] for m in avisos_a_equipe()), ["adm@escola.test", "chefe@escola.test"])
+        self.assertEqual([m.to for m in avisos_a_equipe()], [["memorial@dbosco.com.br"]])
         m = avisos_a_equipe()[0]
         # logo + 2 fotos dentro da mensagem (Content-ID), mostradas no HTML
         tipos = [img.get_content_type() for img in m.attachments]
@@ -1551,12 +1552,12 @@ class EmailTesteTests(Base):
         self.chefe = User.objects.create_superuser("chefe", email="chefe@escola.test", password="senha-longa-1")
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
-    def test_envia_para_quem_clicou_e_registra(self):
+    def test_envia_para_a_caixa_do_memorial_e_registra(self):
         self.client.force_login(self.chefe)
-        self.assertContains(self.client.get("/administracao/aprovacoes/"), "Enviar e-mail de teste")
+        self.assertContains(self.client.get("/administracao/aprovacoes/"), "Enviar e-mail de teste para memorial@dbosco.com.br")
         r = self.client.post(self.URL, follow=True)
-        self.assertContains(r, "E-mail de teste enviado")
-        self.assertEqual([m.to for m in mail.outbox], [["chefe@escola.test"]])
+        self.assertContains(r, "E-mail de teste enviado para memorial@dbosco.com.br")
+        self.assertEqual([m.to for m in mail.outbox], [["memorial@dbosco.com.br"]])
         self.assertTrue(Registro.objects.filter(tipo="aviso_email", descricao__contains="teste").exists())
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
@@ -1573,11 +1574,15 @@ class EmailTesteTests(Base):
         self.assertContains(self.client.post(self.URL, follow=True), "não está configurado")
         self.assertEqual(mail.outbox, [])
 
-    @override_settings(EMAIL_HOST="smtp.escola.test")
+    @override_settings(EMAIL_HOST="smtp.escola.test", MEMORIAL_EMAIL_AVISOS=[])
     def test_avisa_quando_ninguem_recebe(self):
-        User.objects.update(email="")
         self.client.force_login(self.chefe)
-        self.assertContains(self.client.get("/administracao/aprovacoes/"), "ninguém recebe o aviso")
+        self.assertContains(self.client.get("/administracao/aprovacoes/"), "nenhum endereço recebe o aviso")
+
+    @override_settings(EMAIL_HOST="smtp.escola.test", MEMORIAL_EMAIL_AVISOS=["a@dbosco.com.br", "b@dbosco.com.br"])
+    def test_varios_enderecos_configuraveis(self):
+        self.client.force_login(self.chefe)
+        self.assertContains(self.client.get("/administracao/aprovacoes/"), "a@dbosco.com.br, b@dbosco.com.br")
 
     @override_settings(EMAIL_HOST="smtp.escola.test")
     def test_so_quem_configura_pode_testar(self):
@@ -1590,7 +1595,84 @@ class EmailTesteTests(Base):
     @override_settings(EMAIL_HOST="smtp.escola.test")
     def test_comando_testar_email(self):
         call_command("testar_email", stdout=StringIO())
-        self.assertEqual([m.to for m in mail.outbox], [["chefe@escola.test"]])
+        self.assertEqual([m.to for m in mail.outbox], [["memorial@dbosco.com.br"]])
+
+
+class OperadorTests(Base):
+    """Operador: aprova cadastros e fotos no painel; fora do Admin do Django, das salas e da configuração."""
+
+    def setUp(self):
+        super().setUp()
+        call_command("criar_operador", "op", email="op@dbosco.com.br", nome="Ana Operadora", senha="senha-longa-op-1",
+                     stdout=StringIO())
+        self.op = User.objects.get(username="op")
+        self.client.force_login(self.op)
+
+    def test_comando_cria_usuario_da_equipe_so_no_grupo_operador(self):
+        self.assertTrue(self.op.is_staff)
+        self.assertFalse(self.op.is_superuser)
+        self.assertTrue(self.op.check_password("senha-longa-op-1"))
+        self.assertEqual(list(self.op.groups.values_list("name", flat=True)), ["Operador"])
+        self.assertEqual((self.op.first_name, self.op.last_name), ("Ana", "Operadora"))
+        self.assertEqual(
+            sorted(Group.objects.get(name="Operador").permissions.values_list("codename", flat=True)),
+            ["change_aluno", "change_fotoaluno", "view_aluno", "view_fotoaluno", "view_registro"],
+        )
+        with self.assertRaises(CommandError):
+            call_command("criar_operador", "op2", senha="123", stdout=StringIO())  # senha fraca
+        User.objects.create_superuser("chefe", password="senha-longa-1")
+        with self.assertRaises(CommandError):
+            call_command("criar_operador", "chefe", senha="senha-longa-op-1", stdout=StringIO())
+
+    def test_aprova_cadastros_e_fotos(self):
+        ConfiguracaoMemorial.objects.update(aprovar_perfis=True)
+        self.client.logout()
+        self.assertEqual(self.checkin(fotos=png()).status_code, 201)
+        self.client.force_login(self.op)
+        pagina = self.client.get("/administracao/aprovacoes/")
+        self.assertEqual(pagina.context["pendentes"], {"fotos": 1, "cadastros": 1, "total": 2})
+        self.assertNotContains(pagina, "Enviar e-mail de teste")
+        foto, aluno = FotoAluno.objects.get(), Aluno.objects.get()
+        self.client.post("/administracao/aprovacoes/fotos/", {"acao": "aprovar", "selecionados": [foto.pk]})
+        self.client.post("/administracao/aprovacoes/cadastros/", {"acao": "aprovar", "selecionados": [aluno.pk]})
+        foto.refresh_from_db()
+        aluno.refresh_from_db()
+        self.assertEqual((foto.status, aluno.status), (FotoAluno.Status.APROVADA, Aluno.Status.APROVADO))
+        for url in ("/administracao/", "/administracao/registro/", "/administracao/gerir/alunos/",
+                    "/administracao/gerir/fotos-alunos/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_nao_mexe_nas_salas_nem_na_configuracao(self):
+        inicio = self.client.get("/administracao/")
+        for secao in ("salas", "apresentacoes", "decadas", "fotos", "videos", "configuracao"):
+            self.assertNotContains(inicio, f"/administracao/gerir/{secao}/")
+            self.assertIn(self.client.get(f"/administracao/gerir/{secao}/").status_code, (302, 403), secao)
+        self.assertEqual(self.client.post(f"/administracao/gerir/salas/{Sala.objects.get(numero=1).pk}/", {}).status_code, 403)
+        self.assertEqual(self.client.post("/administracao/email-teste/").status_code, 403)
+
+    def test_fora_do_admin_do_django(self):
+        self.assertNotContains(self.client.get("/administracao/"), "Admin do Django")
+        for url in ("/admin/", "/admin/memorial/sala/", "/admin/auth/user/", "/admin/memorial/configuracaomemorial/"):
+            r = self.client.get(url)
+            self.assertRedirects(r, "/administracao/", fetch_redirect_response=False, msg_prefix=url)
+        # já logado, o login do admin segue para a tela pedida do painel (nunca para fora do site)
+        self.assertRedirects(self.client.get("/admin/login/?next=/administracao/aprovacoes/"),
+                             "/administracao/aprovacoes/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/admin/login/?next=https://fora.test/"), "/administracao/",
+                             fetch_redirect_response=False)
+        # o login do painel continua sendo o do Django
+        self.client.logout()
+        r = self.client.post("/admin/login/?next=/administracao/",
+                             {"username": "op", "password": "senha-longa-op-1", "next": "/administracao/"})
+        self.assertRedirects(r, "/administracao/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/administracao/").status_code, 200)
+
+    def test_administrador_continua_com_o_admin(self):
+        chefe = User.objects.create_superuser("chefe", password="senha-longa-1")
+        chefe.groups.add(Group.objects.get(name="Operador"))  # superusuário nunca é tratado como operador
+        self.client.force_login(chefe)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertContains(self.client.get("/administracao/"), "Admin do Django")
 
 
 class SessaoPainelTests(TestCase):

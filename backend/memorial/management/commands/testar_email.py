@@ -1,7 +1,7 @@
 """Confere a configuração de e-mail (EMAIL_*) mandando uma mensagem de teste.
 
     docker compose exec backend python manage.py testar_email voce@escola.edu.br
-    docker compose exec backend python manage.py testar_email          # para a equipe que recebe os avisos
+    docker compose exec backend python manage.py testar_email          # para quem recebe os avisos (MEMORIAL_EMAIL_AVISOS)
 """
 
 from django.conf import settings
@@ -21,7 +21,7 @@ class Command(BaseCommand):
             raise CommandError("EMAIL_HOST está vazio: o aviso por e-mail está desligado.")
         para = para or destinatarios()
         if not para:
-            raise CommandError("Nenhum superusuário ou membro do grupo Administrativo tem e-mail cadastrado.")
+            raise CommandError("MEMORIAL_EMAIL_AVISOS está vazio: ninguém recebe os avisos.")
         modo = "SSL" if settings.EMAIL_USE_SSL else "STARTTLS" if settings.EMAIL_USE_TLS else "sem criptografia"
         self.stdout.write(f"Servidor {settings.EMAIL_HOST}:{settings.EMAIL_PORT} ({modo}), remetente {settings.DEFAULT_FROM_EMAIL}.")
         falhas = 0
