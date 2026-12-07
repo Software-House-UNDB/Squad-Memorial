@@ -207,8 +207,9 @@ Em `frontend/src/assets/memorial/`, extraídas do protótipo:
 - `assinatura.png` (900 × 229, **versão clara**): fundos escuros (check-in, escolha de sala).
 - `monograma.png` (520 × 537, dourado): ícones do PWA (sobre `#1F1E1C`) e aviso de inatividade.
 - `monograma-branco.png` (520 × 537): marca d'água do cartão do perfil.
-- `icone.png` (120 × 124, **versão escura**): selo do rodapé.
-- `placa-checkin.jpg`: a placa de entrada do protótipo, como referência (o QR de verdade vem do admin).
+
+Só como referência (fora do app), em `docs/referencia/`: `icone-escuro.png` (120 × 124, versão escura, o antigo selo do
+rodapé) e `placa-checkin.jpg` (a placa de entrada do protótipo; o QR de verdade vem do admin).
 
 ## Movimento
 

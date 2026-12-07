@@ -51,7 +51,6 @@
 .palco--retrato .tt-dec { padding: 0 2px 6px; }
 .palco--retrato .tt-dec b { font-size: 22px; white-space: normal; }
 .palco--retrato .tt-dec small { font-size: var(--t-micro); line-height: 1.2; }
-.palco--retrato .tt-dec__tit { display: none; }
 
 .palco--retrato .tt-painel { flex-direction: column; gap: 26px; padding: 22px 22px 96px; }
 .palco--retrato .tt-painel__foto { width: auto; height: auto; flex: 1 1 0; min-height: clamp(220px, calc(360px + var(--sobra, 0px)), 360px); } /* a foto fica com a sobra */

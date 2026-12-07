@@ -64,8 +64,7 @@ pelo celular do visitante (rede da escola com Wi-Fi aberto, ou um domínio públ
 ## Conteúdo de exemplo
 
 `carregar_exemplo` carrega o conteúdo do tour (`backend/memorial/exemplo/tour.json`, igual ao
-`frontend/src/dados/exemplo.json` do modo demo; mude os dois juntos e não rode `scripts/extrair_exemplo.py`,
-que ainda lê o protótipo antigo). Em cada espaço: apresentação, 7 pontos na linha do tempo, fotos de exemplo em todos os
+`frontend/src/dados/exemplo.json` do modo demo; mude os dois juntos, à mão). Em cada espaço: apresentação, 7 pontos na linha do tempo, fotos de exemplo em todos os
 períodos (sem imagem real: o totem mostra uma moldura provisória) e vídeos curtos (precisa de ffmpeg,
 que já vem na imagem) e 22 ex-alunos fictícios. Tudo fica marcado como **demonstrativo**
 (campo `demonstrativo` da API e do banco), mas o totem **não mostra mais** "Conteúdo de exemplo" no rodapé nem o crédito

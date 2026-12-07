@@ -1,6 +1,6 @@
 """Carrega o conteúdo de exemplo do protótipo "Tour do Memorial Dom Bosco".
 
-Fonte: memorial/exemplo/tour.json, extraído do protótipo por scripts/extrair_exemplo.py.
+Fonte: memorial/exemplo/tour.json (igual a frontend/src/dados/exemplo.json, do modo demonstração: mude os dois juntos).
 Tudo é marcado como `demonstrativo` (para a equipe achar e remover; o totem não mostra selo) e NADA disto é
 fato histórico da escola: são textos e pessoas fictícios para avaliar as telas.
 
