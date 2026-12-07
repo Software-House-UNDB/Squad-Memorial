@@ -6,7 +6,6 @@
  * Fonte: exemplo.json, extraído do protótipo "Tour do Memorial · 6 espaços" (fotos, vídeos, períodos,
  * legendas, ex-alunos e, em `R`, a apresentação e as 7 décadas de cada espaço).
  * Atenção: backend/memorial/exemplo/tour.json tem o mesmo conteúdo; mude os dois juntos.
- * scripts/extrair_exemplo.py sobrescreveria os dois com o protótipo antigo: não rode.
  */
 import { ErroHttp } from './erro';
 import exemplo from './exemplo.json';

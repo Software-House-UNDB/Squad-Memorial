@@ -121,11 +121,6 @@ def validar(rede_id, texto):
     return rede_id, usuario
 
 
-def link(rede_id, usuario):
-    """Endereço completo do perfil, como texto (o totem nunca o torna clicável)."""
-    return f"https://{POR_ID[rede_id].exibir(usuario)}" if rede_id in POR_ID else ""
-
-
 # ---------------------------------------------------------------- campos antigos (instagram e facebook)
 
 def de_campos_antigos(instagram, facebook):

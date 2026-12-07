@@ -1,0 +1,81 @@
+# 8. Operação
+
+O passo a passo completo (instalação, certificado, rede, Sentry, backup e restauração) está no
+[`README.md`](../README.md) da raiz. Aqui fica o resumo para se orientar.
+
+## Subir e atualizar (produção)
+
+```bash
+# instalar (uma vez)
+git clone https://github.com/Software-House-UNDB/Squad-Memorial.git /opt/composers/memorial
+cd /opt/composers/memorial
+cp .env.prod.example .env && chmod 600 .env      # preencha SERVER_NAME, senhas, e-mail...
+docker compose -f docker-compose.prod.yml up -d --build
+
+# atualizar depois de um merge na main
+sudo scripts/backup.sh
+git pull && docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- As **migrações rodam sozinhas** quando o backend sobe (`entrypoint.sh`), assim como `collectstatic` e `carregar_textos`.
+- **Mudou o frontend?** O `--build` reconstrói o nginx, que embute o build do app.
+- **Nunca** use `docker compose down -v` nem `docker system prune --volumes`.
+- Os dados ficam em `dados/` (media, postgres, certificado) e os backups em `backups/`, ambos fora do git.
+
+## Comandos do dia a dia
+
+Prefixo: `docker compose -f docker-compose.prod.yml exec backend python manage.py` (em desenvolvimento,
+`docker compose exec backend python manage.py`).
+
+| Comando | Quando usar |
+|---|---|
+| `criar_operador <usuario> --email x --nome "..."` | dar acesso de operador a alguém |
+| `createsuperuser` | criar um administrador |
+| `testar_email [destinatario]` | conferir o SMTP antes de abrir ao público ou após mudar o `.env` |
+| `importar_ata - --simular < ata.xlsx` e depois sem `--simular` | importar as ATAs da escola (use `exec -T`) |
+| `carregar_exemplo` / `--remover` / `--limpar` | conteúdo de exemplo (avaliar telas) |
+| `carregar_textos` | textos padrão das salas onde estiver vazio (já roda ao subir) |
+| `migrate`, `showmigrations` | conferir migrações (já roda ao subir) |
+
+## Variáveis de ambiente
+
+Modelo completo e comentado: `.env.prod.example` (produção) e `.env.example` (desenvolvimento).
+
+| Grupo | Variáveis | Observação |
+|---|---|---|
+| Django | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_NUM_PROXIES` | sem a chave, não sobe; `NUM_PROXIES=2` atrás do proxy da universidade |
+| Superusuário inicial | `DJANGO_SUPERUSER_USERNAME`, `_EMAIL`, `_PASSWORD` | criado na subida, se não existir |
+| Banco | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` | sem `POSTGRES_HOST`, SQLite |
+| E-mail | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_TIMEOUT`, `DEFAULT_FROM_EMAIL`, `EMAIL_BACKEND` | obrigatório para o modo de check-in por e-mail |
+| Avisos | `MEMORIAL_EMAIL_AVISOS` | quem recebe "aprovação pendente" (padrão `memorial@dbosco.com.br`) |
+| Check-in | `CHECKIN_LIMITE_MINUTO`, `CHECKIN_LIMITE_HORA`, `CHECKIN_MAX_POR_EMAIL`, `CHECKIN_CODIGO_MINUTOS`, `CHECKIN_CODIGO_TENTATIVAS`, `CHECKIN_CODIGO_INTERVALO`, `CHECKIN_CODIGO_POR_HORA` | limites e código |
+| Servidor | `SERVER_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `SSL_CERT`, `SSL_KEY`, `CERTBOT_EMAIL`, `REDE_INTERNA` | nome, portas, certificado, faixas da rede da escola |
+| Gunicorn | `GUNICORN_WORKERS`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT` | servidor pequeno: 2 workers, 4 threads |
+| Pastas | `DADOS_DIR`, `BACKUP_DIR`, `BACKUP_MANTER`, `CERTS_DIR`, `AGENDAMENTO_DIR`, `DJANGO_CACHE_DIR`, `DJANGO_UPLOAD_TEMP_DIR` | onde ficam dados, backups e cache |
+| Sentry | `SENTRY_DSN`, `SENTRY_DSN_FRONTEND`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `SENTRY_TRACES_SAMPLE_RATE` | vazio = desligado |
+| Textos | `CARREGAR_TEXTOS` | `0` desliga o `carregar_textos` na subida |
+| Frontend (build) | `VITE_MODO_DEMO`, `VITE_API_URL`, `VITE_SENTRY_*` | `VITE_MODO_DEMO=1` **só** no Vercel |
+
+Não use `$` nos valores do `.env` (o Compose interpreta como variável).
+
+## Configurações que a equipe muda pelo painel
+
+Em **Configuração do memorial** (`ConfiguracaoMemorial`), sem deploy:
+
+- tempos do totem (aviso de inatividade, contagem, foto ampliada, checagem de conteúdo novo);
+- vídeos com ou sem som;
+- **modo do check-in**: direto (padrão) ou por e-mail com código;
+- **aprovar perfis antes de aparecer**;
+- endereço do check-in (o QR Code) e o QR em PNG/SVG para a placa;
+- texto e versão do termo de consentimento; e-mail de contato.
+
+## Totens
+
+1. No navegador quiosque, abra `https://<servidor>/sala/N` (o número fica guardado no aparelho).
+2. Em VPN com certificado autoassinado, instale o certificado como confiável no Android (sem isso o modo offline não funciona).
+3. `?diag` mostra escala e densidade; `?orientacao=retrato|paisagem` força a orientação.
+
+## Backup
+
+`scripts/backup.sh` (banco + mídia + `.env`, mantém os 14 mais novos) e `scripts/restaurar.sh`. Agende no `crontab` do
+root e leve uma cópia para fora do servidor. Detalhes no README, seção "Backup".

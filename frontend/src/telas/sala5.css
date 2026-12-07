@@ -78,8 +78,7 @@
 
 .tt-rs { display: flex; align-items: center; gap: 16px; margin-top: 12px; min-height: var(--toque); font-size: var(--t-apoio); color: var(--suave-2); }
 .tt-rs b { color: var(--grafite); font-weight: 600; }
-.tt-rs__dica, .tt-rs__pag { margin-left: auto; }
-.tt-rs__pag { display: flex; align-items: center; gap: 12px; }
+.tt-rs__dica { margin-left: auto; }
 
 /* a lista ocupa a altura que sobra e rola (dedo, mouse ou roda); mais pessoas entram ao chegar perto do fim */
 .tt-pessoas {
@@ -259,7 +258,6 @@
   font-size: var(--t-micro); overflow-wrap: anywhere;
 }
 /* sem rede informada: contorno tracejado em vez de texto esmaecido (o texto escuro precisa de contraste) */
-.tt-pcard__apagada { border-style: dashed; background: rgb(255 255 255 / .2); }
 .tt-pcard__nota {
   position: relative; display: flex; align-items: center; gap: 10px; width: fit-content; margin: 14px 0 0; padding: 0 4px;
   font-size: var(--t-apoio);

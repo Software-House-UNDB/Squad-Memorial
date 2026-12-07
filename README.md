@@ -8,7 +8,7 @@ celular** do visitante. Quem faz o check-in na entrada pode ser encontrado pelos
 | 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo (7 pontos, um marco por ano), Fotos (períodos de 5 anos) e Vídeos (por ora, aviso "em produção") |
 | 02 | Diretores | Liderança e Legado | idem |
 | 03 | Educadores | Mestres de Gerações | idem |
-| 04 | Artes | Palco e Ateliê | idem |
+| 04 | Artes | Palco e Ateliê | idem, mais a aba **Ópera** (fotos exclusivas, por década) |
 | 05 | Esportes | Campeões | idem |
 | 06 | Alunos | Memórias vivas | as mesmas 4 abas **e** a aba **Colegas**: busca de ex-alunos por nome, ano ou década, e o perfil de cada pessoa |
 
@@ -20,6 +20,8 @@ Nome e título se editam no painel (Salas); os de fábrica vêm da migração `0
 - **Backend** (`backend/`): Django + DRF; o conteúdo é cadastrado pelo `/admin`.
 - **Nginx**: entrega o app, as fotos e os vídeos, e faz proxy para o Django. PostgreSQL guarda os dados.
 - **Referência**: o protótipo aprovado está em `docs/referencia/tour-memorial-dom-bosco.html`.
+- **Documentação do sistema**: [`docs/`](docs/README.md) explica a arquitetura, o backend, o frontend, os dados, a API,
+  os fluxos, as permissões e como adicionar funcionalidades (também em Word: `docs/Documentacao-Memorial-Dom-Bosco.docx`).
 
 ```
 nginx :8080 ──┬── /, /check-in/ → apps (build do frontend/, embutido na imagem)
@@ -64,10 +66,9 @@ pelo celular do visitante (rede da escola com Wi-Fi aberto, ou um domínio públ
 ## Conteúdo de exemplo
 
 `carregar_exemplo` carrega o conteúdo do tour (`backend/memorial/exemplo/tour.json`, igual ao
-`frontend/src/dados/exemplo.json` do modo demo; mude os dois juntos e não rode `scripts/extrair_exemplo.py`,
-que ainda lê o protótipo antigo). Em cada espaço: apresentação, 7 pontos na linha do tempo, fotos de exemplo em todos os
+`frontend/src/dados/exemplo.json` do modo demo; mude os dois juntos, à mão). Em cada espaço: apresentação, 7 pontos na linha do tempo, fotos de exemplo em todos os
 períodos (sem imagem real: o totem mostra uma moldura provisória) e vídeos curtos (precisa de ffmpeg,
-que já vem na imagem) e 22 ex-alunos fictícios. Tudo fica marcado como **demonstrativo**
+que já vem na imagem), 22 ex-alunos e 3 visitantes fictícios e 12 fotos da Ópera na Sala de Artes. Tudo fica marcado como **demonstrativo**
 (campo `demonstrativo` da API e do banco), mas o totem **não mostra mais** "Conteúdo de exemplo" no rodapé nem o crédito
 nas fotos: o frontend não exibe esse campo.
 
@@ -227,10 +228,11 @@ Pelo Admin também dá: em Admin › Usuários, crie o usuário, marque **Membro
 
 | Endpoint | Uso |
 |---|---|
-| `GET sala/<n>/` | tudo que o totem da sala precisa: `{versao, config, sala, demonstrativo, fotos, videos}` e, no tour de 6 espaços, também `apresentacao` e `decadas` (opcionais; ver `docs/mudancas-frontend-tour-6-espacos.md`) |
+| `GET sala/<n>/` | tudo que o totem da sala precisa: `{versao, config, sala, demonstrativo, apresentacao, decadas, fotos, opera, videos}` (`opera` só com `sala.abaOpera`) |
 | `GET versao/?sala=<n>` | `{"versao": "…"}`, muda só quando algo daquela sala (ou a configuração) muda |
-| `GET alunos/?q=&ano=&decada=1990-1999&pagina=` | busca no diretório (12 por página), recentes primeiro |
-| `GET alunos/<id>/` | perfil, `redes` (lista), fotos **aprovadas**, até 4 colegas da mesma turma e `totalColegas` |
+| `GET alunos/?q=&ano=&decada=1990-1999&pagina=` | busca no diretório (12 por página), recentes primeiro; ex-alunos e visitantes (`visitante`, `papel`) |
+| `GET alunos/<id>/` | perfil, `redes` (lista), fotos **aprovadas**, até 4 colegas da mesma turma e `totalColegas` (o total exato) |
+| `GET alunos/<id>/colegas/?pagina=` | todos os colegas da turma, 24 por página |
 | `GET checkin/` | textos do formulário (termo e versão, ano inicial) |
 | `POST checkin/` | multipart: `nome, ano, turma, email, instagram, facebook` (ou `redes`), `consentimento`. **Sem `codigo`**: confere os dados e manda o código ao e-mail (202). **Com `codigo`** (e `fotos[]`): grava o check-in (201). Ver [Confirmação do check-in por e-mail](#confirmação-do-check-in-por-e-mail) |
 
@@ -247,7 +249,7 @@ de `frontend/src/dados/redes.ts`). O POST aceita dois formatos:
 
 O perfil devolve `redes: [{rede, rotulo, usuario}]` (com `link` em "outra", só para mostrar como texto) e continua devolvendo
 `instagram` e `facebook` no formato antigo, para totens e celulares com o frontend anterior. Painel e admin mostram o rótulo certo
-de cada rede (ex.: "TikTok: tiktok.com/@maria") e editam as redes do ex-aluno. Detalhes: [`docs/passagem-para-o-backend.md`](docs/passagem-para-o-backend.md).
+de cada rede (ex.: "TikTok: tiktok.com/@maria") e editam as redes do ex-aluno. Detalhes: [`docs/historico/passagem-para-o-backend.md`](docs/historico/passagem-para-o-backend.md).
 
 O check-in tem limite de frequência por IP (`CHECKIN_LIMITE_MINUTO=10/min`, `CHECKIN_LIMITE_HORA=60/hour`; cada
 check-in são dois envios, então isso dá 5 por minuto; atrás do túnel use `DJANGO_NUM_PROXIES=2`), campo isca anti-robô,
@@ -320,7 +322,7 @@ Os dados da Sala 06 (aba Colegas) são de pessoas reais:
 ## Frontend
 
 - **Cada espaço tem 4 abas**: Apresentação, Linha do tempo, Fotos e Vídeos. A **Sala 06** tem ainda a
-  aba **Colegas** (busca e perfil). A aba Marcos saiu do sistema (a Linha do tempo já mostra os marcos de
+  aba **Colegas** (busca e perfil) e a **Sala de Artes**, a aba **Ópera** (fotos exclusivas, por década). A aba Marcos saiu do sistema (a Linha do tempo já mostra os marcos de
   cada época): não está mais no totem, no painel, no `/admin` nem na API. A migração `0019` apaga a
   tabela e as fotos dos marcos; ver [Atualizando para a versão sem Marcos](#atualizando-para-a-versão-sem-marcos).
 - **Vídeos em construção**: enquanto `VIDEOS_EM_CONSTRUCAO = true` em `frontend/src/config/recursos.ts`, a
@@ -768,17 +770,18 @@ Precisa de `ffmpeg` instalado para capas e duração dos vídeos (e para os víd
 ## Mudanças do tour de 6 espaços
 
 O que mudou no frontend, o contrato que o backend precisa entregar e os cuidados de contraste estão em
-[`docs/mudancas-frontend-tour-6-espacos.md`](docs/mudancas-frontend-tour-6-espacos.md).
+[`docs/historico/mudancas-frontend-tour-6-espacos.md`](docs/historico/mudancas-frontend-tour-6-espacos.md).
 As mudanças de novembro de 2026 (check-in e perfil do aluno) estão na seção "Check-in e perfil" do mesmo documento;
-o que falta no backend está em [`docs/passagem-para-o-backend.md`](docs/passagem-para-o-backend.md).
+o que falta no backend está em [`docs/historico/passagem-para-o-backend.md`](docs/historico/passagem-para-o-backend.md).
 
-## Pendências para o backend
+## Ideias ainda não feitas
 
-Ficaram de fora do frontend por dependerem do backend (detalhes em [`docs/passagem-para-o-backend.md`](docs/passagem-para-o-backend.md)):
+Levantadas no protótipo e ainda fora do sistema (contexto em [`docs/historico/passagem-para-o-backend.md`](docs/historico/passagem-para-o-backend.md)):
 
 - cidade ("Mora em") no perfil;
 - álbuns de fotos no perfil (categoria em cada foto);
 - botão "Conectar" e "Abrir no celular" (QR do perfil);
-- várias redes por pessoa (hoje, uma) e coluna própria para a rede social;
-- total exato de colegas da turma na API (hoje, até 4);
+- mais de uma rede no formulário de check-in (o servidor já guarda até 3; o celular envia uma);
 - troca do crédito e das legendas de exemplo que o `carregar_exemplo` grava no banco.
+
+Para implementar qualquer uma, veja [`docs/10-como-evoluir.md`](docs/10-como-evoluir.md).
