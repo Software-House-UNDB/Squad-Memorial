@@ -172,6 +172,10 @@ class Sala(Timestamped):
     )
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.CONTEUDO)
     ativa = models.BooleanField(default=True)
+    aba_opera = models.BooleanField(
+        "aba Ópera", default=False,
+        help_text="Mostra a aba exclusiva Ópera ao lado de Fotos, com as fotos da coleção Ópera por década. Ligada na Sala de Artes.",
+    )
 
     class Meta:
         ordering = ["numero"]
@@ -246,6 +250,14 @@ class Acontecimento(Timestamped):
 
 
 class Foto(ItemSala):
+    class Colecao(models.TextChoices):
+        FOTOS = "fotos", "Fotos"
+        OPERA = "opera", "Ópera (aba exclusiva)"
+
+    colecao = models.CharField(
+        "aba", max_length=8, choices=Colecao.choices, default=Colecao.FOTOS,
+        help_text="Ópera: a foto vai para a aba exclusiva Ópera (por década), não para Fotos. Só nas salas com a aba Ópera.",
+    )
     imagem = models.ImageField(
         upload_to=_caminho("fotos/original"), blank=True,
         help_text="Sem imagem, o totem mostra uma moldura provisória (útil para o conteúdo de exemplo).",
@@ -257,7 +269,7 @@ class Foto(ItemSala):
     altura = models.PositiveIntegerField(null=True, blank=True, editable=False)
     ano = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(ANO_MINIMO)],
-        help_text="Define o período de 5 anos em que a foto aparece.",
+        help_text="Define o período em que a foto aparece: de 5 anos em Fotos, a década em Ópera.",
     )
     legenda = models.CharField(max_length=140, help_text="O que e quem aparece. Até 140 caracteres.")
     credito = models.CharField("crédito / fonte", max_length=160, blank=True)
@@ -267,7 +279,8 @@ class Foto(ItemSala):
         ordering = ["sala", "ano", "ordem", "id"]
 
     def __str__(self):
-        return f"{self.ano} · {self.legenda}"
+        prefixo = "Ópera · " if self.colecao == self.Colecao.OPERA else ""
+        return f"{prefixo}{self.ano} · {self.legenda}"
 
     def save(self, *args, **kwargs):
         if _arquivo_mudou(self, "imagem"):
@@ -278,6 +291,11 @@ class Foto(ItemSala):
                 self.exibicao = self.miniatura = None
                 self.largura = self.altura = None
         super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        if self.colecao == self.Colecao.OPERA and self.sala_id and not self.sala.aba_opera:
+            raise ValidationError({"colecao": f"{self.sala} não tem a aba Ópera. Ligue \"aba Ópera\" na sala ou use Fotos."})
 
 
 class Video(ItemSala):

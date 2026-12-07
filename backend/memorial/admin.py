@@ -97,7 +97,11 @@ class SalaForm(forms.ModelForm):
     )
     ano_das_fotos = forms.IntegerField(
         required=False, label="Ano das fotos", min_value=1900,
-        help_text="Obrigatório ao adicionar fotos: define o período de 5 anos em que elas aparecem.",
+        help_text="Obrigatório ao adicionar fotos: define o período em que elas aparecem.",
+    )
+    aba_das_fotos = forms.ChoiceField(
+        required=False, label="Aba das fotos", choices=Foto.Colecao.choices, initial=Foto.Colecao.FOTOS,
+        help_text="Ópera só nas salas com a aba Ópera ligada.",
     )
 
     class Meta:
@@ -108,6 +112,8 @@ class SalaForm(forms.ModelForm):
         dados = super().clean()
         if dados.get("enviar_fotos") and not dados.get("ano_das_fotos"):
             self.add_error("ano_das_fotos", "Informe o ano das fotos enviadas.")
+        if dados.get("aba_das_fotos") == Foto.Colecao.OPERA and not dados.get("aba_opera"):
+            self.add_error("aba_das_fotos", "Ligue \"aba Ópera\" nesta sala para enviar fotos para a Ópera.")
         return dados
 
 
@@ -150,8 +156,8 @@ class SalaAdmin(admin.ModelAdmin):
     list_display_links = ["numero", "nome"]
     readonly_fields = ["endereco_totem"]
     fieldsets = [
-        (None, {"fields": ["numero", "slug", "nome", "titulo", "subtitulo", "cor", "tipo", "ativa", "endereco_totem"]}),
-        ("Fotos", {"fields": ["enviar_fotos", "ano_das_fotos"]}),
+        (None, {"fields": ["numero", "slug", "nome", "titulo", "subtitulo", "cor", "tipo", "ativa", "aba_opera", "endereco_totem"]}),
+        ("Fotos", {"fields": ["enviar_fotos", "ano_das_fotos", "aba_das_fotos"]}),
     ]
 
     inlines = [ApresentacaoInline, DecadaInline, VideoInline]
@@ -184,12 +190,14 @@ class SalaAdmin(admin.ModelAdmin):
         super().save_related(request, form, formsets, change)
         arquivos = form.cleaned_data.get("enviar_fotos") or []
         ano = form.cleaned_data.get("ano_das_fotos")
+        colecao = form.cleaned_data.get("aba_das_fotos") or Foto.Colecao.FOTOS
         sala = form.instance
         base = sala.foto_set.order_by("-ordem").values_list("ordem", flat=True).first() or 0
         for i, arq in enumerate(arquivos, start=1):
-            Foto.objects.create(sala=sala, imagem=arq, ano=ano, ordem=base + i, legenda=f"Foto de {ano}")
+            Foto.objects.create(sala=sala, imagem=arq, ano=ano, ordem=base + i, legenda=f"Foto de {ano}", colecao=colecao)
         if arquivos:
-            messages.success(request, f"{len(arquivos)} foto(s) de {ano} adicionada(s). Revise as legendas em Fotos.")
+            aba = "Ópera" if colecao == Foto.Colecao.OPERA else "Fotos"
+            messages.success(request, f"{len(arquivos)} foto(s) de {ano} adicionada(s) em {aba}. Revise as legendas em Fotos.")
 
 
 @admin.register(Apresentacao)
@@ -238,14 +246,14 @@ class DecadaAdmin(ConteudoAdmin):
 
 @admin.register(Foto)
 class FotoAdmin(ConteudoAdmin):
-    list_display = ["preview", "ano", "legenda", "sala", "demonstrativo", "publicado"]
+    list_display = ["preview", "ano", "legenda", "sala", "colecao", "demonstrativo", "publicado"]
     list_display_links = ["preview", "legenda"]
-    list_filter = ["sala", "ano", "demonstrativo", "publicado"]
+    list_filter = ["sala", "colecao", "ano", "demonstrativo", "publicado"]
     list_editable = ["publicado"]
     search_fields = ["legenda", "credito", "alt"]
     readonly_fields = ["preview_grande", "largura", "altura"]
     fieldsets = [
-        (None, {"fields": ["sala", "imagem", "preview_grande", "ano", "legenda", "alt", "credito"]}),
+        (None, {"fields": ["sala", "colecao", "imagem", "preview_grande", "ano", "legenda", "alt", "credito"]}),
         ("Exibição", {"fields": ["ordem", "publicado", "demonstrativo", "largura", "altura"]}),
     ]
 

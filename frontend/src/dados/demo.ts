@@ -47,6 +47,8 @@ interface ExemploSala {
 
 interface Exemplo {
   R: Record<string, ExemploSala>;
+  /** Aba exclusiva Ópera, por sala: [ano, legenda]. */
+  opera?: Record<string, [number, string][]>;
   /** "Anos 60", "Anos 70"… e "1958 a 1969", "1970 a 1979"… */
   decn: string[];
   decr: string[];
@@ -154,7 +156,12 @@ function montarSala(numero: number): RespostaSala {
   const apresentacao = r
     ? { titulo: r.aptitle, texto: r.intro, foto: null, legenda: r.apcap, icone: r.apicon }
     : null;
-  return { versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, videos, apresentacao, decadas };
+  // aba exclusiva Ópera (Sala de Artes), como em carregar_exemplo
+  const opera: Foto[] = (sala.abaOpera ? (DADOS.opera?.[chave] ?? []) : []).map(([ano, legenda], i) => ({
+    id: numero * 10_000 + 9_000 + i, ano, legenda, alt: legenda, credito: '',
+    src: null, miniatura: null, largura: null, altura: null,
+  }));
+  return { versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, opera, videos, apresentacao, decadas };
 }
 
 // ---------------------------------------------------------------- ex-alunos

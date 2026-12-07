@@ -2,6 +2,9 @@
  * Aba Fotos: à esquerda (em cima, no retrato) os períodos de 5 anos, só os que têm foto, calculados pelo ano
  * de cada foto; à direita o período inteiro numa grade de polaroides que rola na vertical (dedo, mouse ou
  * roda). Cabem 4 × 2 na tela deitada e 2 × 4 em pé; as setas avançam uma tela de cada vez.
+ *
+ * Variante "opera" (aba exclusiva da Sala de Artes): mesma navegação, por década, num cartão claro de galeria
+ * com moldura dupla vinho e dourada.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icone } from '../componentes/Icone';
@@ -12,6 +15,8 @@ import type { Foto } from '../dados/tipos';
 interface Props {
   /** Sala 06: os blocos são décadas (o rótulo da lista muda). */
   porDecada?: boolean;
+  /** Aba exclusiva Ópera: por década, com o acabamento de palco. */
+  variante?: 'opera';
   periodos: Periodo[];
   periodo: Periodo | undefined;
   /** Foto (posição no período) que deve estar à vista: a última ampliada, ao voltar do overlay. */
@@ -46,8 +51,9 @@ function medir(grade: HTMLElement): Medidas & { altura: number } {
   return { colunas, linhas, passo: altura + gap, altura };
 }
 
-export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir, porDecada = false }: Props) {
-  const nomePeriodos = porDecada ? 'Décadas' : 'Períodos de 5 anos';
+export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir, porDecada = false, variante }: Props) {
+  const opera = variante === 'opera';
+  const nomePeriodos = porDecada || opera ? 'Décadas' : 'Períodos de 5 anos';
   const lista = useRef<HTMLDivElement>(null);
   const grade = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Medidas>({ colunas: 4, linhas: 2, passo: 0 });
@@ -99,7 +105,16 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
     aoRolar();
   }, [fotoAVista, medidas, aoRolar]);
 
-  if (!periodo) return <p className="tt-vazio entra">Esta sala ainda não tem fotos.</p>;
+  if (!periodo) {
+    return opera ? (
+      <div className="tt-fotos tt-fotos--opera tt-opera-vazia entra">
+        <span className="tt-opera__selo">Ópera · Coleção exclusiva</span>
+        <p className="serif">As fotos da Ópera estão sendo preparadas.</p>
+      </div>
+    ) : (
+      <p className="tt-vazio entra">Esta sala ainda não tem fotos.</p>
+    );
+  }
 
   const porTela = medidas.colunas * medidas.linhas;
   const linhasTotal = Math.ceil(total / medidas.colunas);
@@ -116,7 +131,7 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
   };
 
   return (
-    <div className="tt-fotos entra">
+    <div className={['tt-fotos', opera && 'tt-fotos--opera', 'entra'].filter(Boolean).join(' ')}>
       <nav className="tt-per tt-cartao" aria-label={nomePeriodos}>
         <div className="tt-per__rot">{nomePeriodos.toUpperCase()}</div>
         <div className="tt-per__lista rola" ref={lista}>
@@ -135,8 +150,9 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
         </div>
       </nav>
 
-      <section className="tt-galeria" aria-label={`Fotos de ${periodo.rotulo}`}>
+      <section className="tt-galeria" aria-label={`${opera ? 'Ópera' : 'Fotos'} de ${periodo.rotulo}`}>
         <header className="tt-galeria__cab">
+          {opera && <span className="tt-opera__selo">Ópera · Coleção exclusiva</span>}
           <h2 className="serif num">{periodo.rotulo}</h2>
           <span className="tt-galeria__cont num">
             {total} {total === 1 ? 'foto' : 'fotos'} · mostrando {de} a {ate}

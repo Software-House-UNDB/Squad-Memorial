@@ -127,10 +127,10 @@ nem ex-alunos.
 
 | Onde | O que fazer |
 |---|---|
-| **Salas** | nome, título, subtítulo e cor de cada sala; apresentação, décadas e vídeos na própria página (também na Sala 06); **Adicionar fotos** envia várias de uma vez, todas com o ano informado |
+| **Salas** | nome, título, subtítulo e cor de cada sala; apresentação, décadas e vídeos na própria página (também na Sala 06); **Adicionar fotos** envia várias de uma vez, todas com o ano e a aba (Fotos ou Ópera) informados; **aba Ópera** liga a aba exclusiva (já ligada na Sala de Artes) |
 | **Apresentações** | título, texto (parágrafos separados por linha em branco), foto de época, legenda e ícone; uma por sala |
 | **Décadas** | os pontos da linha do tempo: **rótulo** (o ano em destaque, ex.: `1958`), **período** (a etiqueta curta, ex.: `Pequeno Polegar`), título, resumo, ícone e foto. **Acontecimentos** são opcionais: a lista só aparece no painel do ponto quando há algum |
-| **Fotos** | imagem, ano (define o período de 5 anos), legenda (até 140), crédito, texto alternativo |
+| **Fotos** | imagem, ano (define o período de 5 anos; na Ópera, a década), **aba** (Fotos ou Ópera), legenda (até 140), crédito, texto alternativo. Fotos da Ópera aparecem só na aba exclusiva Ópera, por década, com acabamento de palco |
 | **Vídeos** | arquivo, capa (automática se vazia), tipo, **destaque** (um por sala), legenda WebVTT opcional |
 | **Ex-alunos** | filtros por status e ano; ações **Aprovar** e **Ocultar**; o e-mail só aparece aqui |
 | **Fotos de ex-alunos** | chegam pelo check-in como *pendentes*; aprove ou recuse em lote |
