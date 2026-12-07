@@ -3,11 +3,14 @@
     python manage.py test memorial
 """
 
+import io
 import json
 import os
 import re
 import shutil
+import tarfile
 import tempfile
+import zipfile
 from datetime import timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -1704,6 +1707,69 @@ class OperadorTests(Base):
         self.client.force_login(chefe)
         self.assertEqual(self.client.get("/admin/").status_code, 200)
         self.assertContains(self.client.get("/administracao/"), "Admin do Django")
+
+
+class ImportarFotosTests(Base):
+    """importar_fotos: a pasta inteira numa sala, com o mesmo ano e legenda (pelo docker compose, do Windows)."""
+
+    def pacote(self, arquivos, formato="tar"):
+        buf = BytesIO()
+        if formato == "zip":
+            with zipfile.ZipFile(buf, "w") as z:
+                for nome, dados in arquivos.items():
+                    z.writestr(nome, dados)
+        else:
+            with tarfile.open(fileobj=buf, mode="w") as t:
+                for nome, dados in arquivos.items():
+                    info = tarfile.TarInfo(nome)
+                    info.size = len(dados)
+                    t.addfile(info, BytesIO(dados))
+        return buf.getvalue()
+
+    def importar(self, dados, *args, **opcoes):
+        entrada = mock.Mock()
+        entrada.buffer = io.BufferedReader(BytesIO(dados))  # como o sys.stdin.buffer de verdade (tem peek)
+        saida = StringIO()
+        with mock.patch("sys.stdin", entrada):
+            call_command("importar_fotos", "-", *args, stdout=saida, **opcoes)
+        return saida.getvalue()
+
+    def test_tar_do_windows_vai_para_a_sala_com_ano_e_legenda(self):
+        dados = self.pacote({
+            "./b.jpg": png(formato="JPEG", exif=True).read(), "./a.png": png().read(),
+            "./Thumbs.db": b"lixo", "./leia.txt": b"texto", "./quebrada.jpg": b"nao e imagem",
+        })
+        saida = self.importar(dados, sala=4, ano=1985, legenda="  Festival   de música ")
+        fotos = list(Foto.objects.filter(sala__numero=4).order_by("ordem"))
+        self.assertEqual([(f.ano, f.legenda, f.colecao) for f in fotos], [(1985, "Festival de música", "fotos")] * 2)
+        self.assertTrue(all(f.exibicao and f.miniatura for f in fotos))  # versões geradas, como no painel
+        self.assertIn("2 foto(s) adicionada(s)", saida)
+        self.assertIn("leia.txt (não é imagem)", saida)
+        self.assertIn("quebrada.jpg (imagem corrompida", saida)
+        self.assertNotIn("Thumbs.db", saida)
+        legendas = [f["legenda"] for f in self.get("/api/memorial/sala/4/").json()["fotos"]]
+        self.assertEqual(legendas.count("Festival de música"), 2)
+
+    def test_zip_na_opera_e_simular_nao_grava(self):
+        dados = self.pacote({"gala.jpg": png(formato="JPEG").read()}, formato="zip")
+        self.assertIn("Simulação", self.importar(dados, sala=4, ano=1990, legenda="Gala", aba="opera", simular=True))
+        self.assertFalse(Foto.objects.exists())
+        self.importar(dados, sala=4, ano=1990, legenda="Gala", aba="opera")
+        self.assertEqual([f["legenda"] for f in self.get("/api/memorial/sala/4/").json()["opera"]], ["Gala"])
+
+    def test_recusa_o_que_nao_pode(self):
+        dados = self.pacote({"a.jpg": png(formato="JPEG").read()})
+        for opcoes, erro in (
+            ({"sala": 9, "ano": 1990, "legenda": "x"}, "Não existe a sala 9"),
+            ({"sala": 1, "ano": 1990, "legenda": "x", "aba": "opera"}, "não tem a aba Ópera"),
+            ({"sala": 4, "ano": 1800, "legenda": "x"}, "O ano precisa"),
+            ({"sala": 4, "ano": 1990, "legenda": "x" * 141}, "máximo é 140"),
+        ):
+            with self.assertRaisesMessage(CommandError, erro):
+                self.importar(dados, **opcoes)
+        with self.assertRaisesMessage(CommandError, "não é um pacote"):
+            self.importar(b"isto nao e tar", sala=4, ano=1990, legenda="x")
+        self.assertFalse(Foto.objects.exists())
 
 
 class SessaoPainelTests(TestCase):

@@ -110,6 +110,18 @@ docker compose -f docker-compose.prod.yml exec -T backend python manage.py impor
 - `--relatorio /tmp/ata.csv` grava uma linha por pessoa (anos, abas, anotações) para conferir no Excel; para trazer o
   arquivo do container: `docker compose -f docker-compose.prod.yml cp backend:/tmp/ata.csv .`
 
+## Fotos de uma pasta numa sala
+
+`importar_fotos` adiciona todas as fotos de uma pasta a uma sala com o mesmo ano e a mesma legenda, direto do
+computador (Prompt de Comando do Windows, com `tar` e `ssh`):
+
+```bat
+chcp 65001
+tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_fotos - --sala 4 --ano 1985 --legenda 'Festival de música no auditório'"
+```
+
+`--aba opera` manda para a aba Ópera; `--simular` confere sem gravar. Detalhes em [`docs/08-operacao.md`](docs/08-operacao.md).
+
 ## Textos das salas
 
 O `entrypoint.sh` roda `carregar_textos` toda vez que o backend sobe. Ele grava a apresentação e os 7 pontos da linha do tempo
