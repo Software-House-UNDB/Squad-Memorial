@@ -19,3 +19,5 @@ nginx/certs/*.key
 
 # site do agendamento (outro repositório, clonado/montado no servidor)
 /agendamento/
+scripts/documentacao/node_modules/
+scripts/documentacao/package-lock.json
