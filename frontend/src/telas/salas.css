@@ -124,65 +124,57 @@
 }
 
 /* ---------- Ópera (aba exclusiva da Sala de Artes) ----------
-   A mesma navegação de Fotos, por década, num camarote: veludo escuro tingido da cor da sala, luz de palco no
-   alto, moldura dourada dupla e fotos em passe-partout preto com filete dourado (sem a rotação das polaroides). */
+   A mesma navegação de Fotos, por década, num cartão claro de galeria: moldura dupla (filete vinho por fora,
+   dourado por dentro), década ativa em vinho e fotos em passe-partout branco com filete dourado, retas. */
 .tt-fotos--opera {
-  --veludo: color-mix(in srgb, var(--rc) 26%, #120d0e);
-  --marfim-op: #f3ece0;
-  position: relative; isolation: isolate; gap: 24px; padding: 22px 22px 18px 16px; border-radius: 16px;
-  background:
-    radial-gradient(120% 70% at 62% -18%, color-mix(in srgb, var(--dourado) 24%, transparent), transparent 62%),
-    radial-gradient(90% 90% at 0% 100%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%),
-    var(--veludo);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dourado) 70%, transparent), 0 18px 40px rgb(18 13 14 / .28);
-  color: var(--marfim-op);
+  position: relative; isolation: isolate; gap: 24px; padding: 22px 22px 18px 16px; border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf9, var(--cartao) 40%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--rc) 85%, #3a1420),
+    0 24px 48px -28px color-mix(in srgb, var(--rc) 35%, transparent),
+    0 2px 8px rgb(35 33 29 / .05);
 }
-.tt-fotos--opera::before { /* filete dourado interno: a moldura dupla do proscênio */
-  content: ''; position: absolute; inset: 7px; border-radius: 11px; pointer-events: none; z-index: -1;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dourado) 38%, transparent);
+.tt-fotos--opera::before { /* filete dourado interno: a moldura dupla */
+  content: ''; position: absolute; inset: 7px; border-radius: 12px; pointer-events: none; z-index: -1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dourado) 60%, transparent);
 }
 .tt-opera__selo {
   display: inline-flex; align-items: center; gap: 10px; flex: none;
-  font-size: var(--t-micro); font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--dourado-claro);
+  font-size: var(--t-micro); font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--dourado-texto);
 }
 .tt-opera__selo::before { content: ''; width: 28px; height: 1px; background: var(--dourado); }
 
-.tt-fotos--opera .tt-per { background: rgb(255 255 255 / .04); border-color: rgb(233 211 160 / .2); box-shadow: none; }
-.tt-fotos--opera .tt-per__rot { color: var(--dourado-claro); }
-.tt-fotos--opera .tt-per__lista button { color: var(--marfim-op); font-family: var(--serif); font-size: 24px; }
-.tt-fotos--opera .tt-per__lista button small { font-family: var(--sans); color: rgb(243 236 224 / .62); }
-.tt-fotos--opera .tt-per__lista button:active { background: rgb(255 255 255 / .08); }
-.tt-fotos--opera .tt-per__lista button.is-ativo { background: var(--dourado); color: #1d1510; }
-.tt-fotos--opera .tt-per__lista button.is-ativo small { color: #3a2c1c; }
+.tt-fotos--opera .tt-per {
+  background: color-mix(in srgb, var(--dourado-fundo) 45%, var(--cartao));
+  border-color: color-mix(in srgb, var(--dourado) 35%, transparent); box-shadow: none;
+}
+.tt-fotos--opera .tt-per__lista button { font-family: var(--serif); font-size: 24px; }
+.tt-fotos--opera .tt-per__lista button small { font-family: var(--sans); }
+.tt-fotos--opera .tt-per__lista button.is-ativo { background: var(--rc); color: var(--branco); }
 
 .tt-fotos--opera .tt-galeria__cab { flex-wrap: wrap; row-gap: 4px; }
 .tt-fotos--opera .tt-galeria__cab .tt-opera__selo { flex-basis: 100%; }
-.tt-fotos--opera .tt-galeria__cab h2 { color: var(--marfim-op); font-style: italic; font-weight: 600; font-size: 42px; }
-.tt-fotos--opera .tt-galeria__cont { color: rgb(243 236 224 / .7); }
-.tt-fotos--opera .m-seta { border-color: var(--dourado-claro); color: var(--dourado-claro); }
-.tt-fotos--opera .m-seta:active { background: var(--dourado); color: #1d1510; }
+.tt-fotos--opera .tt-galeria__cab h2 { font-style: italic; font-weight: 600; font-size: 42px; }
 
 .tt-fotos--opera .m-pol {
-  transform: none !important; padding: 9px 9px 12px; border-radius: 3px;
-  background: #0d0a0a; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dourado) 80%, transparent), 0 10px 24px rgb(0 0 0 / .45);
+  transform: none !important; padding: 10px 10px 12px; border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dourado) 75%, transparent), 0 12px 26px -14px rgb(35 33 29 / .35);
 }
 .tt-fotos--opera button.m-pol:active { transform: scale(.98) !important; }
-.tt-fotos--opera .m-pol__leg { color: var(--marfim-op); }
-.tt-fotos--opera .m-pol__leg b { color: var(--dourado-claro); }
+.tt-fotos--opera .m-pol__leg b { color: var(--rc); }
 
-/* em pé, as décadas viram pílulas numa faixa: no camarote, fundo de veludo e filete dourado */
+/* em pé, as décadas viram pílulas numa faixa */
 .palco--retrato .tt-fotos--opera { gap: 18px; padding: 18px 16px 14px; }
-.palco--retrato .tt-fotos--opera .tt-per__lista button { background: rgb(255 255 255 / .05); border-color: rgb(233 211 160 / .28); }
-.palco--retrato .tt-fotos--opera .tt-per__lista button.is-ativo { background: var(--dourado); border-color: var(--dourado); }
+.palco--retrato .tt-fotos--opera .tt-per__lista button.is-ativo { border-color: var(--rc); }
 
 .tt-opera-vazia { flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
-.tt-opera-vazia p { font-size: 34px; font-style: italic; color: var(--marfim-op); }
+.tt-opera-vazia p { font-size: 34px; font-style: italic; color: var(--grafite-2); }
 
-/* a aba Ópera na barra de abas: filete dourado; ativa, o veludo do camarote */
-.tt-aba--opera { color: var(--dourado-texto); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dourado) 75%, transparent); }
+/* a aba Ópera na barra de abas: filete dourado; ativa, vinho com o filete dourado por dentro */
+.tt-aba--opera { color: var(--rc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dourado) 75%, transparent); }
 .tt-aba--opera.is-ativa {
-  background: color-mix(in srgb, var(--rc) 26%, #120d0e); color: var(--dourado-claro);
-  box-shadow: inset 0 0 0 1.5px var(--dourado), 0 4px 12px rgb(35 33 29 / .22);
+  background: var(--rc); color: var(--branco);
+  box-shadow: inset 0 0 0 1.5px var(--dourado-claro), 0 4px 12px rgb(35 33 29 / .18);
 }
 
 /* ---------- Vídeos ---------- */

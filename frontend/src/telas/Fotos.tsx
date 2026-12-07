@@ -3,8 +3,8 @@
  * de cada foto; à direita o período inteiro numa grade de polaroides que rola na vertical (dedo, mouse ou
  * roda). Cabem 4 × 2 na tela deitada e 2 × 4 em pé; as setas avançam uma tela de cada vez.
  *
- * Variante "opera" (aba exclusiva da Sala de Artes): mesma navegação, por década, num camarote escuro com
- * molduras douradas.
+ * Variante "opera" (aba exclusiva da Sala de Artes): mesma navegação, por década, num cartão claro de galeria
+ * com moldura dupla vinho e dourada.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icone } from '../componentes/Icone';
