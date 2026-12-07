@@ -167,8 +167,17 @@ class Command(BaseCommand):
             for indice, (inicio, fim) in enumerate(blocos):
                 for ordem, (ano, legenda) in enumerate(fotos_do_periodo(dados, chave, indice, inicio, fim)):
                     fotos.append(Foto(sala=sala, ano=ano, legenda=legenda, credito=CREDITO, ordem=ordem, **comum))
+            # aba exclusiva Ópera (Sala de Artes): fotos próprias, por década
+            opera = dados.get("opera", {}).get(chave, []) if sala.aba_opera else []
+            for ordem, (ano, legenda) in enumerate(opera):
+                fotos.append(Foto(
+                    sala=sala, ano=ano, legenda=legenda, credito=CREDITO, ordem=ordem, colecao=Foto.Colecao.OPERA, **comum,
+                ))
             Foto.objects.bulk_create(fotos)
-            self.stdout.write(f"Sala {chave}: {len(r['dec'])} pontos na linha do tempo, {len(fotos)} fotos de exemplo.")
+            extra = f" (+{len(opera)} na Ópera)" if opera else ""
+            self.stdout.write(
+                f"Sala {chave}: {len(r['dec'])} pontos na linha do tempo, {len(fotos) - len(opera)} fotos de exemplo{extra}."
+            )
 
     def carregar_alunos(self, dados):
         config = ConfiguracaoMemorial.atual()

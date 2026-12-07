@@ -20,6 +20,7 @@ from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth.models import Group, Permission, User
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.test import Client, TestCase, override_settings
@@ -693,6 +694,36 @@ class SalaTests(Base):
         self.assertEqual(len(r["fotos"]), 1)
         self.assertTrue(r["fotos"][0]["src"].startswith("/media/fotos/exibicao/"))
         self.assertFalse(r["demonstrativo"])
+
+    def test_aba_opera_so_na_sala_de_artes_e_separada_de_fotos(self):
+        artes = Sala.objects.get(numero=4)
+        self.assertTrue(artes.aba_opera)  # a migração liga a aba na Sala de Artes
+        self.assertFalse(Sala.objects.filter(aba_opera=True).exclude(pk=artes.pk).exists())
+        Foto.objects.create(sala=artes, ano=1975, legenda="Ensaio do coral")
+        Foto.objects.create(sala=artes, ano=1983, legenda="O Guarani", colecao=Foto.Colecao.OPERA, imagem=png())
+        Foto.objects.create(sala=artes, ano=1984, legenda="Rascunho", colecao=Foto.Colecao.OPERA, publicado=False)
+        r = self.get("/api/memorial/sala/4/").json()
+        self.assertTrue(r["sala"]["abaOpera"])
+        self.assertEqual([f["legenda"] for f in r["fotos"]], ["Ensaio do coral"])
+        self.assertEqual([f["legenda"] for f in r["opera"]], ["O Guarani"])
+        self.assertTrue(r["opera"][0]["src"].startswith("/media/fotos/exibicao/"))
+        self.assertIs(self.get("/api/memorial/sala/1/").json()["sala"]["abaOpera"], False)
+        self.assertEqual(self.get("/api/memorial/sala/1/").json()["opera"], [])
+        # desligar a aba esconde a coleção (ela não vaza para Fotos) e muda a versão da sala
+        versao = self.get("/api/memorial/versao/", sala=4).json()["versao"]
+        artes.aba_opera = False
+        artes.save()
+        r = self.get("/api/memorial/sala/4/").json()
+        self.assertEqual((r["opera"], [f["legenda"] for f in r["fotos"]]), ([], ["Ensaio do coral"]))
+        self.assertNotEqual(self.get("/api/memorial/versao/", sala=4).json()["versao"], versao)
+
+    def test_foto_da_opera_so_em_sala_com_a_aba(self):
+        foto = Foto(sala=self.s1, ano=1970, legenda="Gala", colecao=Foto.Colecao.OPERA)
+        with self.assertRaises(ValidationError) as erro:
+            foto.full_clean()
+        self.assertIn("colecao", erro.exception.message_dict)
+        foto.sala = Sala.objects.get(numero=4)
+        foto.full_clean()
 
     def test_sala_inexistente_ou_inativa(self):
         self.assertEqual(self.client.get("/api/memorial/sala/9/").status_code, 404)

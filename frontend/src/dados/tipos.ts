@@ -21,6 +21,8 @@ export interface Sala {
   /** Cor da sala em hexadecimal (#RRGGBB). */
   cor: string;
   tipo: TipoSala;
+  /** Aba exclusiva Ópera ao lado de Fotos (Sala de Artes). Ausente em servidores antigos. */
+  abaOpera?: boolean;
 }
 
 export interface ConfigMemorial {
@@ -105,6 +107,8 @@ export interface RespostaSala {
   /** Algum item desta sala é conteúdo de exemplo (o frontend não mostra mais o selo no rodapé; o campo segue na API). */
   demonstrativo: boolean;
   fotos: Foto[];
+  /** Coleção da aba exclusiva Ópera (só com `sala.abaOpera`); fica fora de `fotos`. */
+  opera?: Foto[];
   videos: Video[];
   /** Novos na versão de 6 espaços. Sem `apresentacao`, o app usa o título e o subtítulo da sala; sem `decadas`, a linha do tempo fica vazia. */
   apresentacao?: Apresentacao | null;

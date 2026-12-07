@@ -110,7 +110,8 @@ for (const [w, h] of TELAS) {
       confere((await p.locator('.tt-cab__n').innerText()) === `Sala 0${n} de 06`, 'percurso errado');
       confere((await p.locator('.tt-cab__sala b').innerText()) === NOMES[n - 1], 'nome da sala errado');
       confere((await p.getByRole('tab', { name: /Apresentação/ }).getAttribute('aria-selected')) === 'true', 'deveria abrir na Apresentação');
-      confere((await p.getByRole('tab').count()) === (n === 6 ? 5 : 4), n === 6 ? 'Sala 06 tem 5 abas' : 'esperadas 4 abas');
+      // Sala 06 tem Colegas; a de Artes (4) tem a aba exclusiva Ópera
+      confere((await p.getByRole('tab').count()) === (n === 6 || n === 4 ? 5 : 4), `sala ${n}: número de abas`);
       await foto(`sala${n}`);
     });
   }
@@ -236,6 +237,32 @@ for (const [w, h] of TELAS) {
   });
 
   // ---------------------------------------------------------------- Sala 06 · aba Colegas
+  await verificar('Sala de Artes: aba exclusiva Ópera, por década, ao lado de Fotos', async () => {
+    await abrir(p, 'sala=1');
+    confere((await p.getByRole('tab', { name: 'Ópera' }).count()) === 0, 'a Ópera é só da Sala de Artes');
+    await abrir(p, 'sala=4');
+    const abas = await p.locator('.tt-abas [role=tab]').allInnerTexts();
+    confere(abas.map((a) => a.trim()).join('|') === 'Apresentação|Linha do tempo|Fotos|Ópera|Vídeos', `abas: ${abas}`);
+    await p.getByRole('tab', { name: 'Ópera' }).click();
+    await p.locator('.tt-fotos--opera .tt-opera__selo').first().waitFor();
+    confere((await p.locator('.tt-per__rot').innerText()) === 'DÉCADAS', 'a Ópera é por década');
+    const rotulos = await p.locator('.tt-per__lista button .num:not(small)').allInnerTexts();
+    confere(rotulos[0] === '1958 – 1969' && rotulos.slice(1).every((r) => r.slice(3, 4) === '0'), `décadas: ${rotulos}`);
+    await p.locator('.tt-per__lista button', { hasText: '1980 – 1989' }).click();
+    await p.locator('.tt-galeria__grade .m-pol', { hasText: 'O Guarani' }).click();
+    await p.locator('.m-ov__leg', { hasText: 'Trecho de O Guarani' }).waitFor();
+    await p.screenshot({ path: `${CAPTURAS}${w}-opera-ampliada.png` });
+    await p.locator('.m-ov__fechar').click();
+    await p.locator('.m-ov').waitFor({ state: 'detached' });
+    await p.screenshot({ path: `${CAPTURAS}${w}-opera.png` });
+    // as fotos da Ópera não aparecem em Fotos
+    await p.getByRole('tab', { name: 'Fotos', exact: true }).click();
+    await p.locator('.tt-fotos:not(.tt-fotos--opera)').waitFor();
+    confere((await p.locator('.tt-per__rot').innerText()) === 'PERÍODOS DE 5 ANOS', 'Fotos continua em 5 anos');
+    const api = await p.evaluate(async () => (await (await fetch('/api/memorial/sala/4/')).json()));
+    confere(!api.fotos.some((f) => /Guarani/.test(f.legenda)) && api.opera.length > 0, 'Ópera separada de Fotos');
+  });
+
   await verificar('Sala 06: fotos dos ex-alunos na aba Fotos, por década', async () => {
     await abrir(p, 'sala=6');
     await p.getByRole('tab', { name: /Fotos/ }).click();

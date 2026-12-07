@@ -1,20 +1,40 @@
-/** As abas em pílula de cada espaço. A Sala 06 (tipo "fechamento") tem uma a mais: Colegas. */
+/**
+ * As abas em pílula de cada espaço. A Sala 06 (tipo "fechamento") tem uma a mais: Colegas. Salas com
+ * `abaOpera` (a de Artes) ganham a aba exclusiva Ópera, logo depois de Fotos, com acabamento de palco.
+ */
 import { Icone } from '../componentes/Icone';
 import type { Sala } from '../dados/tipos';
 import type { Aba } from './estado';
 
-const ABAS: { id: Aba; rotulo: string; icone: string }[] = [
+interface DefAba {
+  id: Aba;
+  rotulo: string;
+  icone: string;
+  classe?: string;
+}
+
+const ABAS: DefAba[] = [
   { id: 'apresentacao', rotulo: 'Apresentação', icone: 'book' },
   { id: 'linha', rotulo: 'Linha do tempo', icone: 'clock' },
   { id: 'fotos', rotulo: 'Fotos', icone: 'image' },
   { id: 'videos', rotulo: 'Vídeos', icone: 'video' },
 ];
-const ABA_COLEGAS = { id: 'colegas' as Aba, rotulo: 'Colegas', icone: 'users' };
+const ABA_OPERA: DefAba = { id: 'opera', rotulo: 'Ópera', icone: 'mask', classe: 'tt-aba--opera' };
+const ABA_COLEGAS: DefAba = { id: 'colegas', rotulo: 'Colegas', icone: 'users' };
 
 const temColegas = (sala: Sala) => sala.tipo === 'fechamento';
+const temOpera = (sala: Sala) => !!sala.abaOpera;
 
 /** Uma aba que a sala não tem (por exemplo "colegas" numa sala de conteúdo) volta para a Apresentação. */
-export const abaValida = (sala: Sala, aba: Aba): Aba => (aba === 'colegas' && !temColegas(sala) ? 'apresentacao' : aba);
+export const abaValida = (sala: Sala, aba: Aba): Aba =>
+  (aba === 'colegas' && !temColegas(sala)) || (aba === 'opera' && !temOpera(sala)) ? 'apresentacao' : aba;
+
+function abasDa(sala: Sala): DefAba[] {
+  const abas = [...ABAS];
+  if (temOpera(sala)) abas.splice(abas.findIndex((a) => a.id === 'fotos') + 1, 0, ABA_OPERA);
+  if (temColegas(sala)) abas.push(ABA_COLEGAS);
+  return abas;
+}
 
 interface Props {
   sala: Sala;
@@ -23,16 +43,15 @@ interface Props {
 }
 
 export function AbasSala({ sala, aba, aoEscolher }: Props) {
-  const abas = temColegas(sala) ? [...ABAS, ABA_COLEGAS] : ABAS;
   return (
     <div className="tt-abas" role="tablist" aria-label="Conteúdo do espaço">
-      {abas.map((a) => (
+      {abasDa(sala).map((a) => (
         <button
           key={a.id}
           type="button"
           role="tab"
           aria-selected={aba === a.id}
-          className={['tt-aba', aba === a.id && 'is-ativa'].filter(Boolean).join(' ')}
+          className={['tt-aba', a.classe, aba === a.id && 'is-ativa'].filter(Boolean).join(' ')}
           onClick={() => aoEscolher(a.id)}
         >
           <Icone nome={a.icone} tamanho={20} /> {a.rotulo}

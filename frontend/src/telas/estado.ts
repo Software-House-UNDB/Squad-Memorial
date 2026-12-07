@@ -3,7 +3,7 @@
  * volta por inatividade, e é nele que o conteúdo novo pode entrar sem atrapalhar ninguém.
  * Guardamos ids (e não posições), para o estado continuar válido quando o conteúdo muda.
  */
-export type Aba = 'apresentacao' | 'linha' | 'fotos' | 'videos' | 'colegas';
+export type Aba = 'apresentacao' | 'linha' | 'fotos' | 'opera' | 'videos' | 'colegas';
 
 /** Abas do perfil de um ex-aluno (Sala 06 · Colegas). */
 export type AbaPerfil = 'geral' | 'fotos' | 'colegas' | 'sobre';
@@ -24,6 +24,9 @@ export interface EstadoTotem {
   periodo: number | null;
   /** Foto (posição no período) que a grade deixa à vista: a última ampliada. */
   fotoAVista: number;
+  /** Aba Ópera (Sala de Artes): a década aberta (início; null = a primeira) e a foto à vista. */
+  decadaOpera: number | null;
+  fotoAVistaOpera: number;
   /** Vídeo em destaque; null = destaque definido no admin. */
   videoId: number | null;
   overlay: Overlay;
@@ -45,6 +48,8 @@ export const INICIAL: EstadoTotem = {
   linha: 0,
   periodo: null,
   fotoAVista: 0,
+  decadaOpera: null,
+  fotoAVistaOpera: 0,
   videoId: null,
   overlay: null,
   visao: 'busca',

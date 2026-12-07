@@ -43,6 +43,14 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
     [dados.fotos, config.anoInicial, sala.tipo],
   );
   const periodo = periodos.find((p) => p.inicio === st.periodo) ?? periodos[0];
+  // aba exclusiva Ópera (Sala de Artes): sempre por década
+  const decadasOpera = useMemo(
+    () => periodosDasFotos(dados.opera ?? [], config.anoInicial, new Date().getFullYear(), true),
+    [dados.opera, config.anoInicial],
+  );
+  const decadaOpera = decadasOpera.find((p) => p.inicio === st.decadaOpera) ?? decadasOpera[0];
+  // a foto ampliada percorre o período aberto da aba em que ela foi tocada
+  const periodoAberto = aba === 'opera' ? decadaOpera : periodo;
   const videos = dados.videos;
   const videoDestaque = videos.find((v) => v.id === st.videoId) ?? videos.find((v) => v.destaque) ?? videos[0];
 
@@ -60,6 +68,7 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
     apresentacao: <><b>Toque em uma aba</b> para explorar este espaço</>,
     linha: <><b>Toque em um ano</b> para ver o que aconteceu</>,
     fotos: <><b>Toque em uma foto</b> para ampliar · escolha o período na lista {retrato ? 'acima' : 'à esquerda'}</>,
+    opera: <><b>Ópera</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
     videos: VIDEOS_EM_CONSTRUCAO
       ? <><b>Os vídeos deste espaço</b> estão sendo preparados</>
       : <><b>Toque em um vídeo</b> para assistir em tela cheia</>,
@@ -70,16 +79,16 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
 
   const ov = st.overlay;
   let sobre: ReactNode = null;
-  if (ov?.tipo === 'foto' && periodo?.fotos.length) {
-    const indice = Math.min(ov.indice, periodo.fotos.length - 1);
+  if (ov?.tipo === 'foto' && periodoAberto?.fotos.length) {
+    const indice = Math.min(ov.indice, periodoAberto.fotos.length - 1);
     sobre = (
       <OverlayFoto
-        fotos={periodo.fotos}
+        fotos={periodoAberto.fotos}
         indice={indice}
-        icone={iconeDaFoto}
+        icone={aba === 'opera' ? () => 'mask' : iconeDaFoto}
         aoMudar={(i) => mudar({ overlay: { tipo: 'foto', indice: i } })}
         // ao fechar, a grade rola até a última foto vista
-        aoFechar={() => mudar({ overlay: null, fotoAVista: indice })}
+        aoFechar={() => mudar(aba === 'opera' ? { overlay: null, fotoAVistaOpera: indice } : { overlay: null, fotoAVista: indice })}
       />
     );
   } else if (ov?.tipo === 'fotoPerfil' && noPerfil && aluno.perfil?.fotos.length) {
@@ -134,6 +143,17 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
           fotoAVista={st.fotoAVista}
           icone={iconeDaFoto}
           aoPeriodo={(inicio) => mudar({ periodo: inicio, fotoAVista: 0 })}
+          aoAbrir={(indice) => mudar({ overlay: { tipo: 'foto', indice } })}
+        />
+      )}
+      {aba === 'opera' && (
+        <Fotos
+          variante="opera"
+          periodos={decadasOpera}
+          periodo={decadaOpera}
+          fotoAVista={st.fotoAVistaOpera}
+          icone={() => 'mask'}
+          aoPeriodo={(inicio) => mudar({ decadaOpera: inicio, fotoAVistaOpera: 0 })}
           aoAbrir={(indice) => mudar({ overlay: { tipo: 'foto', indice } })}
         />
       )}
