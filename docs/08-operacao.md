@@ -33,9 +33,32 @@ Prefixo: `docker compose -f docker-compose.prod.yml exec backend python manage.p
 | `createsuperuser` | criar um administrador |
 | `testar_email [destinatario]` | conferir o SMTP antes de abrir ao público ou após mudar o `.env` |
 | `importar_ata - --simular < ata.xlsx` e depois sem `--simular` | importar as ATAs da escola (use `exec -T`) |
+| `importar_fotos - --sala 4 --ano 1985 --legenda "..."` | fotos de uma pasta numa sala, todas com o mesmo ano e legenda (ver abaixo) |
 | `carregar_exemplo` / `--remover` / `--limpar` | conteúdo de exemplo (avaliar telas) |
 | `carregar_textos` | textos padrão das salas onde estiver vazio (já roda ao subir) |
 | `migrate`, `showmigrations` | conferir migrações (já roda ao subir) |
+
+## Adicionar as fotos de uma pasta (do Windows)
+
+O comando `importar_fotos` põe todas as fotos de uma pasta numa sala, com o **mesmo ano e a mesma legenda**. As fotos
+vão direto do computador para o servidor pelo `ssh`: não é preciso copiar nada antes. No **Prompt de Comando** (cmd) do
+Windows 10 ou 11, que já tem `tar` e `ssh`:
+
+```bat
+chcp 65001
+tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_fotos - --sala 4 --ano 1985 --legenda 'Festival de música no auditório'"
+```
+
+- Troque o caminho da pasta, `usuario@servidor`, o **ano** e a **legenda** (até 140 caracteres; entre aspas simples).
+- `--sala 4` é a Sala de Artes. `--aba opera` manda para a aba exclusiva Ópera (por década) em vez de Fotos.
+- `--simular` mostra o que seria importado sem gravar. `--credito "..."` preenche o crédito.
+- Use o **Prompt de Comando**, não o PowerShell 5 (o do Windows): ele corrompe dados binários num `|`. No PowerShell 7
+  funciona igual. O `chcp 65001` faz os acentos da legenda chegarem certos.
+- Aceita JPG, PNG, WEBP, HEIC, TIFF, BMP e GIF (até 60 MB cada), inclusive em subpastas. Outros arquivos e imagens
+  corrompidas são ignorados e listados no fim. Cada foto ganha a versão de exibição e a miniatura, com a rotação
+  corrigida e sem metadados, como no painel.
+- As fotos entram publicadas, na ordem do nome do arquivo. Os totens mostram na próxima atualização (até 5 min). Para
+  ajustar legenda ou ano de uma foto, use o painel (Cadastros › Fotos).
 
 ## Variáveis de ambiente
 
