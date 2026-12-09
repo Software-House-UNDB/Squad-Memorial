@@ -44,7 +44,7 @@ flowchart TB
   SC --> ABAS["AbasSala"]
   SC --> AP["Apresentacao"]
   SC --> LT["LinhaDoTempo"]
-  SC --> FT["Fotos (e Ópera)"]
+  SC --> FT["Fotos (e Informativos, Ópera)"]
   SC --> VD["Videos / VideosEmConstrucao"]
   SC --> CO["Colegas → Busca / Perfil"]
   SC --> OV["Overlays: foto, vídeo, QR do check-in"]
@@ -55,8 +55,8 @@ flowchart TB
 | `telas/Totem.tsx` | dono do estado da tela; liga inatividade, Voltar do Android e troca de conteúdo ao mesmo estado |
 | `telas/estado.ts` | o tipo `EstadoTotem`, o estado `INICIAL` (para onde o totem volta) e `voltar()` |
 | `telas/SalaConteudo.tsx` | monta a sala: escolhe a aba, calcula períodos e décadas das fotos, abre os overlays |
-| `telas/AbasSala.tsx` | quais abas a sala tem (Colegas se `tipo = fechamento`, Ópera se `abaOpera`) |
-| `telas/Fotos.tsx` | grade de fotos com lista de períodos; variante `opera` |
+| `telas/AbasSala.tsx` | quais abas a sala tem (Colegas se `tipo = fechamento`, Informativos se `abaInformativos`, Ópera se `abaOpera`) |
+| `telas/Fotos.tsx` | grade de fotos com lista de períodos; variante `opera`; `nome` e `vazio` personalizam a aba Informativos |
 | `telas/Busca.tsx`, `Perfil.tsx`, `Colegas.tsx` | Sala 06: busca com teclado virtual, filtros por ano e década, perfil |
 | `telas/Moldura.tsx`, `Cabecalho.tsx` | cabeçalho com percurso, área principal e rodapé com a dica |
 | `telas/EscolhaDeSala.tsx` | primeira abertura de um totem sem sala definida |
@@ -64,7 +64,7 @@ flowchart TB
 ### O estado da tela
 
 Tudo que o visitante muda fica em um objeto (`EstadoTotem`), guardado por **ids e não por posições**, para continuar
-válido quando o conteúdo muda: aba, ponto da linha do tempo, período das fotos, década da Ópera, vídeo em destaque,
+válido quando o conteúdo muda: aba, ponto da linha do tempo, período das fotos, década dos Informativos e da Ópera, vídeo em destaque,
 overlay aberto, e na Sala 06 a busca (texto, ano, década, bloco), o perfil aberto e a aba do perfil.
 
 - **Inatividade** (`quiosque/Inatividade.tsx`): fora do estado inicial, sem toque por `segundos_inatividade` aparece

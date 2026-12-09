@@ -720,6 +720,37 @@ class SalaTests(Base):
         self.assertEqual((r["opera"], [f["legenda"] for f in r["fotos"]]), ([], ["Ensaio do coral"]))
         self.assertNotEqual(self.get("/api/memorial/versao/", sala=4).json()["versao"], versao)
 
+    def test_aba_informativos_so_na_fundacao_e_separada_de_fotos(self):
+        fundacao = Sala.objects.get(numero=1)
+        self.assertTrue(fundacao.aba_informativos)  # a migração liga a aba na Sala 01
+        self.assertFalse(Sala.objects.filter(aba_informativos=True).exclude(pk=fundacao.pk).exists())
+        Foto.objects.create(sala=fundacao, ano=1975, legenda="Pátio")
+        Foto.objects.create(sala=fundacao, ano=1958, legenda="Os fundadores", colecao=Foto.Colecao.INFORMATIVOS, imagem=png())
+        Foto.objects.create(sala=fundacao, ano=1960, legenda="Rascunho", colecao=Foto.Colecao.INFORMATIVOS, publicado=False)
+        r = self.get("/api/memorial/sala/1/").json()
+        self.assertTrue(r["sala"]["abaInformativos"])
+        self.assertEqual([f["legenda"] for f in r["fotos"]], ["Com imagem", "Pátio"])
+        self.assertEqual([f["legenda"] for f in r["informativos"]], ["Os fundadores"])
+        self.assertEqual(r["opera"], [])
+        artes = self.get("/api/memorial/sala/4/").json()
+        self.assertEqual((artes["sala"]["abaInformativos"], artes["informativos"]), (False, []))
+        # desligar a aba esconde o álbum (ele não vaza para Fotos) e muda a versão da sala
+        versao = self.get("/api/memorial/versao/", sala=1).json()["versao"]
+        fundacao.aba_informativos = False
+        fundacao.save()
+        r = self.get("/api/memorial/sala/1/").json()
+        self.assertEqual((r["informativos"], [f["legenda"] for f in r["fotos"]]), ([], ["Com imagem", "Pátio"]))
+        self.assertNotEqual(self.get("/api/memorial/versao/", sala=1).json()["versao"], versao)
+
+    def test_foto_dos_informativos_so_em_sala_com_a_aba(self):
+        foto = Foto(sala=Sala.objects.get(numero=4), ano=1970, legenda="Diretores", colecao=Foto.Colecao.INFORMATIVOS)
+        with self.assertRaises(ValidationError) as erro:
+            foto.full_clean()
+        self.assertIn("aba Informativos", erro.exception.message_dict["colecao"][0])
+        foto.sala = Sala.objects.get(numero=1)
+        foto.full_clean()
+        self.assertEqual(str(foto), "Informativos · 1970 · Diretores")
+
     def test_foto_da_opera_so_em_sala_com_a_aba(self):
         foto = Foto(sala=self.s1, ano=1970, legenda="Gala", colecao=Foto.Colecao.OPERA)
         with self.assertRaises(ValidationError) as erro:
@@ -1756,6 +1787,15 @@ class ImportarFotosTests(Base):
         self.assertFalse(Foto.objects.exists())
         self.importar(dados, sala=4, ano=1990, legenda="Gala", aba="opera")
         self.assertEqual([f["legenda"] for f in self.get("/api/memorial/sala/4/").json()["opera"]], ["Gala"])
+
+    def test_informativos_na_sala_1(self):
+        dados = self.pacote({"fundadores.jpg": png(formato="JPEG").read()})
+        saida = self.importar(dados, sala=1, ano=1958, legenda="Os fundadores", aba="informativos")
+        self.assertIn("Sala 1 · Fundação › Informativos", saida)
+        r = self.get("/api/memorial/sala/1/").json()
+        self.assertEqual(([f["legenda"] for f in r["informativos"]], r["fotos"]), (["Os fundadores"], []))
+        with self.assertRaisesMessage(CommandError, "não tem a aba Informativos"):
+            self.importar(dados, sala=4, ano=1958, legenda="x", aba="informativos")
 
     def test_recusa_o_que_nao_pode(self):
         dados = self.pacote({"a.jpg": png(formato="JPEG").read()})

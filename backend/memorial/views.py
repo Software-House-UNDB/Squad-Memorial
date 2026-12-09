@@ -101,14 +101,16 @@ def calcular_versao(sala):
 def sala(request, numero):
     """Tudo que o totem da sala precisa, em uma chamada (guardada em cache para funcionar offline)."""
     s = _sala_ativa(numero)
-    fotos = list(Foto.objects.filter(sala=s, publicado=True))
-    # coleção Ópera: só na aba exclusiva (e só se a sala tiver a aba ligada)
-    opera = [f for f in fotos if f.colecao == Foto.Colecao.OPERA] if s.aba_opera else []
-    fotos = [f for f in fotos if f.colecao != Foto.Colecao.OPERA]
+    # cada coleção na sua aba: Fotos, e Informativos e Ópera só se a sala tiver a aba ligada
+    por_colecao = {c: [] for c in Foto.Colecao.values}
+    for f in Foto.objects.filter(sala=s, publicado=True):
+        if s.tem_aba(f.colecao):
+            por_colecao[f.colecao].append(f)
+    fotos, informativos, opera = (por_colecao[c] for c in (Foto.Colecao.FOTOS, Foto.Colecao.INFORMATIVOS, Foto.Colecao.OPERA))
     videos = list(Video.objects.filter(sala=s, publicado=True))
     apresentacao = Apresentacao.objects.filter(sala=s, publicado=True).first()
     decadas = list(Decada.objects.filter(sala=s, publicado=True).prefetch_related("acontecimentos"))
-    demonstrativo = any(x.demonstrativo for x in (*fotos, *opera, *videos, *decadas)) or bool(
+    demonstrativo = any(x.demonstrativo for x in (*fotos, *informativos, *opera, *videos, *decadas)) or bool(
         apresentacao and apresentacao.demonstrativo
     )
     if s.tipo == Sala.Tipo.FECHAMENTO:
@@ -125,6 +127,7 @@ def sala(request, numero):
         "apresentacao": montar_apresentacao(apresentacao) if apresentacao else None,
         "decadas": [montar_decada(d) for d in decadas],
         "fotos": [montar_foto(f) for f in fotos] + fotos_alunos,
+        "informativos": [montar_foto(f) for f in informativos],
         "opera": [montar_foto(f) for f in opera],
         "videos": [montar_video(v) for v in videos],
     }, headers={"Cache-Control": "no-cache"})

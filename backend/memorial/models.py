@@ -172,6 +172,11 @@ class Sala(Timestamped):
     )
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.CONTEUDO)
     ativa = models.BooleanField(default=True)
+    aba_informativos = models.BooleanField(
+        "aba Informativos", default=False,
+        help_text="Mostra a aba Informativos antes de Fotos: o álbum de fundadores e diretores (fotos da aba Informativos, "
+        "por década). Ligada na Sala 01 (Fundação).",
+    )
     aba_opera = models.BooleanField(
         "aba Ópera", default=False,
         help_text="Mostra a aba exclusiva Ópera ao lado de Fotos, com as fotos da coleção Ópera por década. Ligada na Sala de Artes.",
@@ -182,6 +187,11 @@ class Sala(Timestamped):
 
     def __str__(self):
         return f"Sala {self.numero} · {self.nome}"
+
+    def tem_aba(self, colecao):
+        """A sala mostra a aba dessa coleção de fotos? Fotos existe em todas; as outras dependem do campo aba_*."""
+        campo = Foto.CAMPO_DA_ABA.get(colecao)
+        return True if campo is None else getattr(self, campo)
 
 
 # ---------------------------------------------------------------- conteúdo das salas
@@ -252,11 +262,16 @@ class Acontecimento(Timestamped):
 class Foto(ItemSala):
     class Colecao(models.TextChoices):
         FOTOS = "fotos", "Fotos"
+        INFORMATIVOS = "informativos", "Informativos (álbum de fundadores e diretores)"
         OPERA = "opera", "Ópera (aba exclusiva)"
 
+    # Abas próprias: a foto só aparece na sua aba, e só em sala com o campo ligado (Sala.tem_aba).
+    CAMPO_DA_ABA = {Colecao.INFORMATIVOS: "aba_informativos", Colecao.OPERA: "aba_opera"}
+
     colecao = models.CharField(
-        "aba", max_length=8, choices=Colecao.choices, default=Colecao.FOTOS,
-        help_text="Ópera: a foto vai para a aba exclusiva Ópera (por década), não para Fotos. Só nas salas com a aba Ópera.",
+        "aba", max_length=12, choices=Colecao.choices, default=Colecao.FOTOS,
+        help_text="Em que aba a foto aparece. Informativos e Ópera têm aba própria (por década) e só valem nas salas com "
+        "essa aba ligada; a foto não aparece em Fotos.",
     )
     imagem = models.ImageField(
         upload_to=_caminho("fotos/original"), blank=True,
@@ -279,7 +294,7 @@ class Foto(ItemSala):
         ordering = ["sala", "ano", "ordem", "id"]
 
     def __str__(self):
-        prefixo = "Ópera · " if self.colecao == self.Colecao.OPERA else ""
+        prefixo = "" if self.colecao == self.Colecao.FOTOS else f"{self.Colecao(self.colecao).label.split(' (')[0]} · "
         return f"{prefixo}{self.ano} · {self.legenda}"
 
     def save(self, *args, **kwargs):
@@ -294,8 +309,9 @@ class Foto(ItemSala):
 
     def clean(self):
         super().clean()
-        if self.colecao == self.Colecao.OPERA and self.sala_id and not self.sala.aba_opera:
-            raise ValidationError({"colecao": f"{self.sala} não tem a aba Ópera. Ligue \"aba Ópera\" na sala ou use Fotos."})
+        if self.sala_id and not self.sala.tem_aba(self.colecao):
+            aba = self.Colecao(self.colecao).label.split(" (")[0]
+            raise ValidationError({"colecao": f"{self.sala} não tem a aba {aba}. Ligue \"aba {aba}\" na sala ou use Fotos."})
 
 
 class Video(ItemSala):

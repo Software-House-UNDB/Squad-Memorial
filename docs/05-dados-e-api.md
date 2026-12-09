@@ -10,7 +10,7 @@ erDiagram
   Sala ||--o| Apresentacao : "tem (uma)"
   Sala ||--o{ Decada : "linha do tempo"
   Decada ||--o{ Acontecimento : "fatos (opcional)"
-  Sala ||--o{ Foto : "Fotos e Ópera"
+  Sala ||--o{ Foto : "Fotos, Informativos e Ópera"
   Sala ||--o{ Video : vídeos
   Aluno ||--o{ FotoAluno : "envia no check-in"
   Aluno ||--o{ RedeSocial : "até 3"
@@ -25,10 +25,11 @@ erDiagram
     string cor "#RRGGBB"
     string tipo "conteudo | fechamento"
     bool ativa
+    bool aba_informativos
     bool aba_opera
   }
   Foto {
-    string colecao "fotos | opera"
+    string colecao "fotos | informativos | opera"
     image imagem "original"
     image exibicao "2560 px, gerada"
     image miniatura "480 px, gerada"
@@ -57,11 +58,11 @@ erDiagram
 
 | Modelo | O que é | Regras |
 |---|---|---|
-| `Sala` | um dos 6 espaços | `numero` único (1 a 6); `tipo = fechamento` dá a aba Colegas; `aba_opera` dá a aba Ópera |
+| `Sala` | um dos 6 espaços | `numero` único (1 a 6); `tipo = fechamento` dá a aba Colegas; `aba_informativos` dá a aba Informativos; `aba_opera` dá a aba Ópera |
 | `Apresentacao` | aba Apresentação | uma por sala (restrição no banco); parágrafos separados por linha em branco |
 | `Decada` | um ponto da Linha do tempo | `rotulo` é o ano em destaque, `periodo` a etiqueta curta |
 | `Acontecimento` | fato de um ponto da linha do tempo | opcional |
-| `Foto` | foto da sala | `colecao` = `fotos` ou `opera` (só em sala com `aba_opera`); versões geradas no upload |
+| `Foto` | foto da sala | `colecao` = `fotos`, `informativos` ou `opera` (as duas últimas só em sala com a aba ligada); versões geradas no upload |
 | `Video` | vídeo da sala | duração, codec e capa lidos pelo ffmpeg; um `destaque` por sala (restrição no banco) |
 
 Campos comuns: `publicado` (aparece no totem), `demonstrativo` (conteúdo de exemplo, removível com
@@ -97,7 +98,7 @@ Os tipos do lado do app estão em `frontend/src/dados/tipos.ts`, que é o contra
 
 | Método e rota | Para quê | Resposta |
 |---|---|---|
-| `GET sala/<n>/` | tudo da sala, numa chamada | `versao`, `config`, `sala`, `demonstrativo`, `apresentacao`, `decadas`, `fotos`, `opera`, `videos` |
+| `GET sala/<n>/` | tudo da sala, numa chamada | `versao`, `config`, `sala`, `demonstrativo`, `apresentacao`, `decadas`, `fotos`, `informativos`, `opera`, `videos` |
 | `GET versao/?sala=<n>` | o totem pergunta se algo mudou | `{versao}` (hash) |
 | `GET alunos/?q=&ano=&decada=1990-1999&pagina=` | busca da Sala 06 | `total`, `pagina`, `paginas`, `porPagina` (12), `anos` (anos existentes), `resultados` |
 | `GET alunos/<id>/` | perfil | resumo + `recente`, `anosAta`, `fezCheckin`, `redes`, `fotos` (aprovadas), `colegas` (até 4), `totalColegas`, e os campos antigos `instagram`/`facebook` |
@@ -107,6 +108,7 @@ Os tipos do lado do app estão em `frontend/src/dados/tipos.ts`, que é o contra
 
 ### Detalhes
 
+- **`sala.abaInformativos`** diz se a sala tem a aba Informativos; essas fotos vêm só em `informativos`.
 - **`sala.abaOpera`** diz se a sala tem a aba Ópera; as fotos da coleção Ópera vêm só em `opera`, nunca em `fotos`.
 - **Sala 06:** `fotos` inclui as fotos aprovadas de ex-alunos e visitantes visíveis, com id negativo (para não colidir
   com as fotos da sala) e crédito "Enviada por Nome (ano · turma ou papel)".

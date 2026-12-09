@@ -48,6 +48,8 @@ interface Exemplo {
   R: Record<string, ExemploSala>;
   /** Aba exclusiva Ópera, por sala: [ano, legenda]. */
   opera?: Record<string, [number, string][]>;
+  /** Aba Informativos, por sala: [ano, legenda]. */
+  informativos?: Record<string, [number, string][]>;
   /** "Anos 60", "Anos 70"… e "1958 a 1969", "1970 a 1979"… */
   decn: string[];
   decr: string[];
@@ -155,12 +157,15 @@ function montarSala(numero: number): RespostaSala {
   const apresentacao = r
     ? { titulo: r.aptitle, texto: r.intro, foto: null, legenda: r.apcap, icone: r.apicon }
     : null;
-  // aba exclusiva Ópera (Sala de Artes), como em carregar_exemplo
-  const opera: Foto[] = (sala.abaOpera ? (DADOS.opera?.[chave] ?? []) : []).map(([ano, legenda], i) => ({
-    id: numero * 10_000 + 9_000 + i, ano, legenda, alt: legenda, credito: '',
-    src: null, miniatura: null, largura: null, altura: null,
-  }));
-  return { versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, opera, videos, apresentacao, decadas };
+  // abas próprias (Informativos na Sala 01, Ópera na de Artes), como em carregar_exemplo
+  const album = (lista: [number, string][] | undefined, ligada: boolean | undefined, base: number): Foto[] =>
+    (ligada ? (lista ?? []) : []).map(([ano, legenda], i) => ({
+      id: numero * 10_000 + base + i, ano, legenda, alt: legenda, credito: '',
+      src: null, miniatura: null, largura: null, altura: null,
+    }));
+  const informativos = album(DADOS.informativos?.[chave], sala.abaInformativos, 8_000);
+  const opera = album(DADOS.opera?.[chave], sala.abaOpera, 9_000);
+  return { versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, informativos, opera, videos, apresentacao, decadas };
 }
 
 // ---------------------------------------------------------------- ex-alunos
