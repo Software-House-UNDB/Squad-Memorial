@@ -9,11 +9,9 @@ import type { Publicacao } from '../dados/tipos';
 import { Icone } from './Icone';
 import { Imagem } from './Imagem';
 
-const ROTACOES = [-0.6, 0.4, -0.3, 0.5, 0.3, -0.5, 0.6, -0.4];
-
 interface Props {
   publicacao: Publicacao;
-  /** Posição na grade: rotação leve (como nas polaroides) e o atraso da entrada. */
+  /** Posição na grade: o atraso da entrada. */
   posicao: number;
   aoTocar: () => void;
 }
@@ -23,10 +21,8 @@ export function CartaoPublicacao({ publicacao: p, posicao, aoTocar }: Props) {
   const paginas = `${n} ${n === 1 ? 'página' : 'páginas'}`;
   // "Dom Bosco In · Outubro": o nome em destaque e a edição em itálico, na linha de baixo
   const [nome, ...edicao] = p.titulo.split(' · ');
-  const estilo = {
-    transform: `rotate(${ROTACOES[posicao % ROTACOES.length]}deg)`,
-    '--atraso': `${Math.min(posicao, 7) * 70}ms`,
-  } as CSSProperties;
+  // sem rotação no cartão (só na capa, que é imagem): texto girado sai do grid de pixels e borra no palco escalado
+  const estilo = { '--atraso': `${Math.min(posicao, 7) * 70}ms` } as CSSProperties;
   return (
     <button type="button" className="m-pol m-pub" style={estilo} onClick={aoTocar} aria-label={`Ler ${p.titulo}, de ${p.ano} (${paginas})`}>
       <span className="m-pub__nucleo">

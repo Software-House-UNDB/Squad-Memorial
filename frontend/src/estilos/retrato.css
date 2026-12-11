@@ -166,6 +166,6 @@
 
 /* jornal na grade: em pé a célula é larga, então a coluna editorial respira mais */
 .palco--retrato .m-pub__nucleo { gap: 18px; padding: 14px 16px 14px 16px; }
-.palco--retrato .m-pub__selo { font-size: 11px; letter-spacing: .18em; padding: 0 10px; }
-.palco--retrato .m-pub__ano { font-size: 42px; }
-.palco--retrato .m-pub__titulo { font-size: 22px; }
+.palco--retrato .m-pub__selo { font-size: 12px; letter-spacing: .16em; padding: 0 11px; }
+.palco--retrato .m-pub__ano { font-size: 44px; }
+.palco--retrato .m-pub__titulo { font-size: 24px; }

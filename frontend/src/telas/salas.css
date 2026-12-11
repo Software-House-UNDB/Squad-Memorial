@@ -105,6 +105,9 @@
   font-size: var(--t-botao); font-weight: 600; color: var(--grafite);
 }
 .tt-per__lista button small { font-size: var(--t-apoio); font-weight: 500; color: var(--suave-2); white-space: nowrap; }
+/* o período ("1990 – 1999") nunca quebra em duas linhas: a contagem ao lado é que cede */
+.tt-per__lista button > span { white-space: nowrap; }
+.tt-per__lista button > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tt-per__lista button:active { background: rgb(35 33 29 / .06); }
 .tt-per__lista button.is-ativo { background: var(--rc); color: var(--branco); }
 .tt-per__lista button.is-ativo small { color: var(--branco); }
