@@ -14,7 +14,7 @@ import { chaveTurma, correspondeNomeOuTurma, normalizar } from './regras';
 import { SALAS_PADRAO } from './salas';
 import type {
   AlunoPerfil, AlunoResumo, ConfigCheckin, ConfigMemorial, DadosCheckin, Decada, FiltroAlunos,
-  Fonte, Foto, PaginaAlunos, PaginaColegas, RespostaSala, ResultadoCheckin, Video,
+  Fonte, Foto, PaginaAlunos, PaginaColegas, Publicacao, RespostaSala, ResultadoCheckin, Video,
 } from './tipos';
 import { empacotar, normalizarRede } from './redes';
 import { TERMO_PADRAO } from './termo';
@@ -50,6 +50,8 @@ interface Exemplo {
   opera?: Record<string, [number, string][]>;
   /** Aba Informativos, por sala: [ano, legenda]. */
   informativos?: Record<string, [number, string][]>;
+  /** Jornais em PDF da aba Informativos, por sala: [ano, título, páginas, ...páginas deitadas]. */
+  publicacoes?: Record<string, [number, string, number, ...number[]][]>;
   /** "Anos 60", "Anos 70"… e "1958 a 1969", "1970 a 1979"… */
   decn: string[];
   decr: string[];
@@ -165,7 +167,19 @@ function montarSala(numero: number): RespostaSala {
     }));
   const informativos = album(DADOS.informativos?.[chave], sala.abaInformativos, 8_000);
   const opera = album(DADOS.opera?.[chave], sala.abaOpera, 9_000);
-  return { versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, informativos, opera, videos, apresentacao, decadas };
+  // sem servidor não há imagem das páginas: o leitor mostra a moldura provisória de cada uma
+  const publicacoes: Publicacao[] = sala.abaInformativos
+    ? (DADOS.publicacoes?.[chave] ?? []).map(([ano, titulo, total, ...deitadas], i) => ({
+        id: 7_000 + i, ano, titulo, descricao: 'Conteúdo de exemplo', capa: null,
+        paginas: Array.from({ length: total }, (_, k) => ({
+          numero: k + 1, src: null, miniatura: null,
+          ...(deitadas.includes(k + 1) ? { largura: 1414, altura: 1000 } : { largura: 1000, altura: 1414 }),
+        })),
+      }))
+    : [];
+  return {
+    versao: 'demo', config: CONFIG, sala, demonstrativo: true, fotos, informativos, publicacoes, opera, videos, apresentacao, decadas,
+  };
 }
 
 // ---------------------------------------------------------------- ex-alunos

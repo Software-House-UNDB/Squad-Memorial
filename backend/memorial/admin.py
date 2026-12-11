@@ -2,13 +2,15 @@ from io import BytesIO
 
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.urls import path, reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 from . import redes as redes_sociais
 from .confirmacao import envio_disponivel
+from .media import PdfInvalido, contar_paginas_pdf, ler_nome_do_pdf
 from .models import (
     Acontecimento,
     Aluno,
@@ -17,6 +19,7 @@ from .models import (
     Decada,
     Foto,
     FotoAluno,
+    Publicacao,
     RedeSocial,
     Registro,
     Sala,
@@ -89,6 +92,18 @@ class MultiplasImagensField(forms.ImageField):
         return [unico(data, initial)] if data else []
 
 
+class MultiplosPdfsField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultiplosArquivosInput(attrs={"accept": "application/pdf,.pdf"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        unico = super().clean
+        if isinstance(data, (list, tuple)):
+            return [unico(d, initial) for d in data]
+        return [unico(data, initial)] if data else []
+
+
 class SalaForm(forms.ModelForm):
     enviar_fotos = MultiplasImagensField(
         required=False, label="Adicionar fotos",
@@ -104,12 +119,40 @@ class SalaForm(forms.ModelForm):
         help_text="Informativos e Ópera só nas salas com essa aba ligada.",
     )
 
+    enviar_publicacoes = MultiplosPdfsField(
+        required=False, label="Adicionar informativos (PDF)",
+        help_text="Selecione vários PDFs de uma vez. Ano e título saem do nome do arquivo "
+        '("1995 Dom Bosco In_Out_.pdf" vira 1995, "Dom Bosco In · Outubro"); revise depois em Informativos (PDF).',
+    )
+    ano_das_publicacoes = forms.IntegerField(
+        required=False, label="Ano dos PDFs sem ano no nome", min_value=1900,
+        help_text="Só para os arquivos cujo nome não começa pelo ano.",
+    )
+
     class Meta:
         model = Sala
         fields = "__all__"
 
+    def clean_enviar_publicacoes(self):
+        arquivos = self.cleaned_data.get("enviar_publicacoes") or []
+        erros = []
+        for arq in arquivos:
+            try:
+                contar_paginas_pdf(arq)
+            except PdfInvalido as erro:
+                erros.append(f"{arq.name}: {erro}")
+        if erros:
+            raise ValidationError(erros)
+        return arquivos
+
     def clean(self):
         dados = super().clean()
+        pdfs = dados.get("enviar_publicacoes") or []
+        if pdfs and not dados.get("aba_informativos"):
+            self.add_error("enviar_publicacoes", 'Ligue "aba Informativos" nesta sala para enviar informativos.')
+        sem_ano = [a.name for a in pdfs if ler_nome_do_pdf(a.name)[0] is None]
+        if sem_ano and not dados.get("ano_das_publicacoes"):
+            self.add_error("ano_das_publicacoes", f"Informe o ano de: {', '.join(sem_ano)}.")
         if dados.get("enviar_fotos") and not dados.get("ano_das_fotos"):
             self.add_error("ano_das_fotos", "Informe o ano das fotos enviadas.")
         colecao = dados.get("aba_das_fotos")
@@ -164,6 +207,7 @@ class SalaAdmin(admin.ModelAdmin):
             "endereco_totem",
         ]}),
         ("Fotos", {"fields": ["enviar_fotos", "ano_das_fotos", "aba_das_fotos"]}),
+        ("Informativos em PDF (aba Informativos)", {"fields": ["enviar_publicacoes", "ano_das_publicacoes"]}),
     ]
 
     inlines = [ApresentacaoInline, DecadaInline, VideoInline]
@@ -204,6 +248,14 @@ class SalaAdmin(admin.ModelAdmin):
         if arquivos:
             aba = Foto.Colecao(colecao).label.split(" (")[0]
             messages.success(request, f"{len(arquivos)} foto(s) de {ano} adicionada(s) em {aba}. Revise as legendas em Fotos.")
+        pdfs = form.cleaned_data.get("enviar_publicacoes") or []
+        for arq in pdfs:
+            ano, titulo = ler_nome_do_pdf(arq.name)
+            Publicacao.objects.create(
+                sala=sala, arquivo=arq, ano=ano or form.cleaned_data["ano_das_publicacoes"], titulo=titulo or "Informativo",
+            )
+        if pdfs:
+            messages.success(request, f"{len(pdfs)} informativo(s) adicionado(s). Revise títulos e anos em Informativos (PDF).")
 
 
 @admin.register(Apresentacao)
@@ -270,6 +322,43 @@ class FotoAdmin(ConteudoAdmin):
     @admin.display(description="prévia")
     def preview_grande(self, obj):
         return _thumb(obj.miniatura, 200)
+
+
+@admin.register(Publicacao)
+class PublicacaoAdmin(ConteudoAdmin):
+    list_display = ["preview", "ano", "titulo", "sala", "total_paginas", "demonstrativo", "publicado"]
+    list_display_links = ["preview", "titulo"]
+    list_filter = ["sala", "ano", "demonstrativo", "publicado"]
+    list_editable = ["publicado"]
+    search_fields = ["titulo", "descricao"]
+    readonly_fields = ["preview_grande", "total_paginas", "paginas"]
+    fieldsets = [
+        (None, {"fields": ["sala", "titulo", "ano", "descricao", "arquivo", "preview_grande"]}),
+        ("Páginas", {"fields": ["total_paginas", "paginas"]}),
+        ("Exibição", {"fields": ["ordem", "publicado", "demonstrativo"]}),
+    ]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "sala":
+            kwargs["queryset"] = Sala.objects.filter(aba_informativos=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.display(description="capa")
+    def preview(self, obj):
+        return _thumb(obj.capa, 48)
+
+    @admin.display(description="capa")
+    def preview_grande(self, obj):
+        return _thumb(obj.capa, 200)
+
+    @admin.display(description="páginas geradas")
+    def paginas(self, obj):
+        if not obj or not obj.pk:
+            return "—"
+        return format_html_join(
+            "", '<img src="{}" alt="página {}" style="height:96px;margin:0 6px 6px 0;border:1px solid #ddd">',
+            ((p.miniatura.url, p.numero) for p in obj.paginas.all() if p.miniatura),
+        ) or "—"
 
 
 @admin.register(Video)

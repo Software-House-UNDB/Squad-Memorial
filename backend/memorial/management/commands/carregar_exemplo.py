@@ -30,7 +30,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from memorial.models import (
     Aluno,
@@ -39,6 +39,7 @@ from memorial.models import (
     Decada,
     Foto,
     FotoAluno,
+    Publicacao,
     Sala,
     Video,
     ano_atual,
@@ -109,6 +110,40 @@ def imagem_exemplo(largura, altura, tom, pessoa=False, semente=0):
     return ContentFile(buf.getvalue(), name="exemplo.jpg")
 
 
+def pdf_exemplo(titulo, ano, paginas, deitadas=()):
+    """PDF com cara de jornal escaneado (papel creme, cabeçalho, colunas de texto e foto), para a aba Informativos."""
+    rnd = random.Random(ano)
+    imagens = []
+    for n in range(1, paginas + 1):
+        largura, altura = (1700, 1200) if n in deitadas else (1200, 1700)
+        img = Image.new("RGB", (largura, altura), (246, 240, 226))
+        d = ImageDraw.Draw(img)
+        vinho, cinza = (122, 28, 46), (150, 142, 130)
+        if n == 1:
+            d.rectangle((60, 60, largura - 60, 260), fill=vinho)
+            d.text((100, 110), "INFORMATIVO DE EXEMPLO", fill=(246, 240, 226), font=ImageFont.load_default(72))
+            d.text((100, 200), f"{titulo} · {ano}", fill=(232, 200, 120), font=ImageFont.load_default(40))
+            topo = 320
+        else:
+            d.text((60, 60), f"{titulo} · p. {n}", fill=vinho, font=ImageFont.load_default(36))
+            topo = 140
+        colunas = 3 if largura > altura else 2
+        larg_col = (largura - 120 - (colunas - 1) * 40) // colunas
+        for c in range(colunas):
+            x = 60 + c * (larg_col + 40)
+            y = topo
+            if c == (n % colunas):
+                d.rectangle((x, y, x + larg_col, y + int(larg_col * 0.7)), fill=_cor(TONS[(n + c) % len(TONS)]))
+                y += int(larg_col * 0.7) + 30
+            while y < altura - 80:
+                d.rectangle((x, y, x + int(larg_col * rnd.uniform(0.7, 1)), y + 12), fill=cinza)
+                y += 30
+        imagens.append(img)
+    buf = BytesIO()
+    imagens[0].save(buf, "PDF", save_all=True, append_images=imagens[1:], resolution=150)
+    return ContentFile(buf.getvalue(), name="exemplo.pdf")
+
+
 class Command(BaseCommand):
     help = "Carrega o conteúdo de exemplo dos 6 espaços (marcado como demonstrativo)."
 
@@ -123,7 +158,7 @@ class Command(BaseCommand):
             self.executar(*args, **opts)
 
     def executar(self, *args, limpar=False, remover=False, **opts):
-        conteudo = (Apresentacao, Decada, Foto, Video)
+        conteudo = (Apresentacao, Decada, Foto, Publicacao, Video)
         if remover:
             exemplos = [m.objects.filter(demonstrativo=True) for m in (*conteudo, Aluno)]
             self.stdout.write(f"Removidos: {self.apagar(*exemplos)} itens de exemplo.")
@@ -139,6 +174,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             self.carregar_salas(dados)
             self.carregar_alunos(dados)
+        self.carregar_publicacoes(dados)
         self.carregar_videos(dados)
         self.stdout.write(self.style.SUCCESS("Conteúdo de exemplo carregado."))
 
@@ -183,6 +219,19 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"Sala {chave}: {len(r['dec'])} pontos na linha do tempo, {len(fotos) - n_extras} fotos de exemplo{extra}."
             )
+
+    def carregar_publicacoes(self, dados):
+        """Jornais de exemplo na aba Informativos (as páginas viram imagem como num envio de verdade)."""
+        for chave, lista in dados.get("publicacoes", {}).items():
+            sala = Sala.objects.get(numero=int(chave))
+            if not sala.aba_informativos:
+                continue
+            for ordem, (ano, titulo, paginas, *deitadas) in enumerate(lista):
+                Publicacao.objects.create(
+                    sala=sala, ano=ano, titulo=titulo, ordem=ordem, demonstrativo=True,
+                    descricao="Conteúdo de exemplo", arquivo=pdf_exemplo(titulo, ano, paginas, deitadas),
+                )
+            self.stdout.write(f"Sala {chave}: {len(lista)} informativo(s) em PDF de exemplo.")
 
     def carregar_alunos(self, dados):
         config = ConfiguracaoMemorial.atual()

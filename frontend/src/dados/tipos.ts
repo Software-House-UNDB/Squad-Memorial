@@ -87,6 +87,27 @@ export interface Foto {
   altura: number | null;
 }
 
+/** Página de um jornal ou revista em PDF, já em imagem (o totem não abre PDF). */
+export interface PaginaPublicacao {
+  numero: number;
+  /** Imagem para leitura (lado maior 2400 px). null = exemplo sem imagem. */
+  src: string | null;
+  miniatura: string | null;
+  largura: number | null;
+  altura: number | null;
+}
+
+/** Jornal ou revista da aba Informativos (Sala 01), enviado em PDF pela equipe. */
+export interface Publicacao {
+  id: number;
+  ano: number;
+  titulo: string;
+  descricao: string;
+  /** A primeira página, para o cartão. */
+  capa: string | null;
+  paginas: PaginaPublicacao[];
+}
+
 export interface Video {
   id: number;
   titulo: string;
@@ -111,6 +132,8 @@ export interface RespostaSala {
   fotos: Foto[];
   /** Álbum da aba Informativos (só com `sala.abaInformativos`); fica fora de `fotos`. */
   informativos?: Foto[];
+  /** Jornais e revistas em PDF da aba Informativos, junto com o álbum, por década. */
+  publicacoes?: Publicacao[];
   /** Coleção da aba exclusiva Ópera (só com `sala.abaOpera`); fica fora de `fotos`. */
   opera?: Foto[];
   videos: Video[];

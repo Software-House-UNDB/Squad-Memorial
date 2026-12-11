@@ -31,6 +31,7 @@ from django.utils import timezone
 from PIL import Image
 
 from .administracao import _celula
+from .media import ler_nome_do_pdf
 from .models import (
     Acontecimento,
     Aluno,
@@ -41,6 +42,8 @@ from .models import (
     Foto,
     FotoAluno,
     Icone,
+    PaginaPublicacao,
+    Publicacao,
     Registro,
     Sala,
     chave_turma,
@@ -70,6 +73,16 @@ def png(tamanho=(40, 30), formato="PNG", exif=False):
         extra["exif"] = e.tobytes()
     img.save(buf, formato, **extra)
     return SimpleUploadedFile(f"foto.{formato.lower()}", buf.getvalue(), content_type=f"image/{formato.lower()}")
+
+
+def pdf(paginas=3, nome="1995 Dom Bosco In_Out_.pdf", deitada=()):
+    """PDF como o de um jornal escaneado: uma imagem por página (as de `deitada` em paisagem)."""
+    imagens = [
+        Image.new("RGB", (420, 300) if i in deitada else (300, 420), (40 * i % 255, 120, 90)) for i in range(1, paginas + 1)
+    ]
+    buf = BytesIO()
+    imagens[0].save(buf, "PDF", save_all=True, append_images=imagens[1:], resolution=72)
+    return SimpleUploadedFile(nome, buf.getvalue(), content_type="application/pdf")
 
 
 def aluno(nome, ano=1998, turma="3º A", **kw):
@@ -2066,3 +2079,141 @@ class PainelInicioTests(Base):
         html = self.client.get("/administracao/gerir/alunos/").content.decode()
         self.assertIn('class="chip chip--pendente"', html)
         self.assertRegex(html, r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}")
+
+
+class PublicacaoTests(Base):
+    """Aba Informativos: jornais e revistas em PDF viram imagens de página no envio (o totem não abre PDF)."""
+
+    def setUp(self):
+        super().setUp()
+        self.s1 = Sala.objects.get(numero=1)
+
+    def criar(self, **kw):
+        dados = {"sala": self.s1, "ano": 1995, "titulo": "Dom Bosco In · Outubro", "arquivo": pdf(), **kw}
+        pub = Publicacao(**dados)
+        pub.full_clean()
+        pub.save()
+        return pub
+
+    def arquivos(self, pub):
+        return [f.path for p in pub.paginas.all() for f in (p.imagem, p.miniatura)] + [pub.arquivo.path, pub.capa.path]
+
+    def test_pdf_vira_capa_e_paginas_na_api_da_sala(self):
+        pub = self.criar(arquivo=pdf(3, deitada=(2,)))
+        self.assertEqual(pub.total_paginas, 3)
+        paginas = list(pub.paginas.all())
+        self.assertEqual([p.numero for p in paginas], [1, 2, 3])
+        self.assertGreater(paginas[0].altura, paginas[0].largura)  # retrato
+        self.assertGreater(paginas[1].largura, paginas[1].altura)  # a página deitada continua deitada
+        self.assertTrue(all(os.path.exists(f) for f in self.arquivos(pub)))
+        dados = self.get("/api/memorial/sala/1/").json()
+        (p,) = dados["publicacoes"]
+        self.assertEqual((p["ano"], p["titulo"], len(p["paginas"])), (1995, "Dom Bosco In · Outubro", 3))
+        self.assertTrue(p["capa"].endswith(".jpg"))
+        self.assertEqual(p["paginas"][1]["numero"], 2)
+        self.assertNotIn(".pdf", json.dumps(dados))  # o totem nunca recebe o PDF
+        self.assertEqual(self.get("/api/memorial/sala/2/").json()["publicacoes"], [])
+
+    def test_trocar_o_pdf_refaz_as_paginas_e_apaga_as_antigas(self):
+        pub = self.criar()
+        antigos = self.arquivos(pub)
+        pub.arquivo = pdf(2, nome="outro.pdf")
+        pub.full_clean()
+        pub.save()
+        self.assertEqual((pub.total_paginas, pub.paginas.count()), (2, 2))
+        self.assertFalse(any(os.path.exists(f) for f in antigos))
+
+    def test_apagar_remove_pdf_capa_e_paginas_do_disco(self):
+        pub = self.criar()
+        arquivos = self.arquivos(pub)
+        pub.delete()
+        self.assertFalse(any(os.path.exists(f) for f in arquivos))
+        self.assertEqual(PaginaPublicacao.objects.count(), 0)
+
+    def test_so_pdf_valido_e_so_em_sala_com_a_aba(self):
+        falso = SimpleUploadedFile("jornal.pdf", b"isto nao e pdf", content_type="application/pdf")
+        with self.assertRaises(ValidationError) as erro:
+            Publicacao(sala=self.s1, ano=1995, titulo="X", arquivo=falso).full_clean()
+        self.assertIn("não é um PDF", erro.exception.message_dict["arquivo"][0])
+        with self.assertRaises(ValidationError) as erro:
+            Publicacao(sala=Sala.objects.get(numero=2), ano=1995, titulo="X", arquivo=pdf()).full_clean()
+        self.assertIn("aba Informativos", erro.exception.message_dict["sala"][0])
+
+    def test_despublicado_sai_do_totem_e_a_versao_muda(self):
+        pub = self.criar()
+        versao = self.get("/api/memorial/versao/", sala=1).json()["versao"]
+        Publicacao.objects.filter(pk=pub.pk).update(publicado=False, atualizado_em=timezone.now())
+        self.assertNotEqual(self.get("/api/memorial/versao/", sala=1).json()["versao"], versao)
+        self.assertEqual(self.get("/api/memorial/sala/1/").json()["publicacoes"], [])
+
+    def test_ano_e_titulo_pelo_nome_do_arquivo(self):
+        casos = {
+            "1995 Dom Bosco In_Out_.pdf": (1995, "Dom Bosco In · Outubro"),
+            "1995 Dom Bosco In_1995.pdf": (1995, "Dom Bosco In"),
+            "1997 Dom Bosco In _Abr_pdf.pdf": (1997, "Dom Bosco In · Abril"),
+            "2004. Dom Bosco In_Dez_.pdf": (2004, "Dom Bosco In · Dezembro"),
+            "1986 Calendário_Dom Bosco_1986.pdf": (1986, "Calendário · Dom Bosco"),
+            "2010 Revista Mini Maternal.pdf": (2010, "Revista Mini Maternal"),
+            "Dom Bosco Integral.pdf": (None, "Dom Bosco Integral"),
+        }
+        for nome, esperado in casos.items():
+            self.assertEqual(ler_nome_do_pdf(nome), esperado, nome)
+
+    def test_painel_envia_varios_pdfs_pela_sala(self):
+        self.client.force_login(User.objects.create_superuser("chefe", password="senha-longa-1"))
+        s = self.s1
+        dados = {
+            "numero": s.numero, "slug": s.slug, "nome": s.nome, "titulo": s.titulo, "subtitulo": s.subtitulo, "cor": s.cor,
+            "tipo": s.tipo, "ativa": "on", "aba_informativos": "on", **_mgmt("apresentacao_set"), **_mgmt("decada_set"),
+            **_mgmt("video_set"),
+        }
+        url = f"/administracao/gerir/salas/{s.pk}/"
+        r = self.client.post(url, {**dados, "enviar_publicacoes": [pdf(2, nome="Sem ano.pdf")]})
+        self.assertContains(r, "Informe o ano de: Sem ano.pdf")
+        self.client.post(url, {
+            **dados, "ano_das_publicacoes": 1990,
+            "enviar_publicacoes": [pdf(2), pdf(1, nome="2009 Dom Bosco In_Nov_.pdf"), pdf(1, nome="Sem ano.pdf")],
+        })
+        pubs = {(p.ano, p.titulo, p.total_paginas) for p in Publicacao.objects.filter(sala=s)}
+        self.assertEqual(pubs, {(1995, "Dom Bosco In · Outubro", 2), (2009, "Dom Bosco In · Novembro", 1), (1990, "Sem ano", 1)})
+        self.assertEqual(self.client.get("/administracao/gerir/informativos/").status_code, 200)
+
+
+class ImportarInformativosTests(Base):
+    """importar_informativos: a pasta de PDFs na aba Informativos, com ano e título pelo nome do arquivo."""
+
+    pacote = ImportarFotosTests.pacote
+
+    def importar(self, dados, *args, **opcoes):
+        entrada = mock.Mock()
+        entrada.buffer = io.BufferedReader(BytesIO(dados))
+        saida = StringIO()
+        with mock.patch("sys.stdin", entrada):
+            call_command("importar_informativos", "-", *args, stdout=saida, **opcoes)
+        return saida.getvalue()
+
+    def test_pasta_de_pdfs_com_lixo_do_macos(self):
+        pacote = self.pacote({
+            "./1995 Dom Bosco In_Out_.pdf": pdf(2).read(), "./._1995 Dom Bosco In_Out_.pdf": b"\0" * 4096,
+            "./2009 Dom Bosco In_Nov_.pdf": pdf(1).read(), "./Dom Bosco Integral.pdf": pdf(1).read(),
+            "./leia.txt": b"texto", "./2001 Quebrado.pdf": b"nao e pdf",
+        })
+        saida = self.importar(pacote)
+        pubs = list(Publicacao.objects.order_by("ano").values_list("ano", "titulo", "total_paginas"))
+        self.assertEqual(pubs, [(1995, "Dom Bosco In · Outubro", 2), (2009, "Dom Bosco In · Novembro", 1)])
+        self.assertIn("2 informativo(s) adicionado(s), 3 página(s)", saida)
+        self.assertIn("Dom Bosco Integral.pdf (sem ano no nome: use --ano)", saida)
+        self.assertIn("2001 Quebrado.pdf (O arquivo não é um PDF.)", saida)
+        self.assertNotIn("._1995", saida)
+        # rodar de novo (agora com --ano) não duplica e pega o que faltou
+        saida = self.importar(pacote, ano=2000)
+        self.assertIn("já existe: 1995 · Dom Bosco In · Outubro", saida)
+        self.assertTrue(Publicacao.objects.filter(ano=2000, titulo="Dom Bosco Integral").exists())
+        self.assertEqual(Publicacao.objects.count(), 3)
+
+    def test_simular_e_sala_sem_aba(self):
+        saida = self.importar(self.pacote({"1995 A.pdf": pdf(4).read()}), simular=True)
+        self.assertIn("1 informativo(s), 4 página(s); nada foi gravado", saida)
+        self.assertEqual(Publicacao.objects.count(), 0)
+        with self.assertRaisesMessage(CommandError, "não tem a aba Informativos"):
+            self.importar(self.pacote({"1995 A.pdf": pdf(1).read()}), sala=2)

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from django.contrib import admin
 
-from .models import Aluno, Apresentacao, ConfiguracaoMemorial, Decada, Foto, FotoAluno, Sala, Video
+from .models import Aluno, Apresentacao, ConfiguracaoMemorial, Decada, Foto, FotoAluno, Publicacao, Sala, Video
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,7 @@ SECOES = [
     Secao("apresentacoes", Apresentacao, "Apresentações", "apresentação", "Salas do tour", "book", "foto", "tabela"),
     Secao("decadas", Decada, "Décadas", "década", "Salas do tour", "clock", "foto", "tabela"),
     Secao("fotos", Foto, "Fotos", "foto", "Salas do tour", "image", "miniatura"),
+    Secao("informativos", Publicacao, "Informativos (PDF)", "informativo", "Salas do tour", "book", "capa"),
     Secao("videos", Video, "Vídeos", "vídeo", "Salas do tour", "video", "capa"),
     Secao("alunos", Aluno, "Ex-alunos", "ex-aluno", "Pessoas", "users", "foto", "tabela"),
     Secao("fotos-alunos", FotoAluno, "Fotos de ex-alunos", "foto de ex-aluno", "Pessoas", "cap", "miniatura"),

@@ -7,6 +7,7 @@ import { useMemo, type ReactNode } from 'react';
 import { VIDEOS_EM_CONSTRUCAO } from '../config/recursos';
 import { OverlayCheckin } from '../componentes/OverlayCheckin';
 import { OverlayFoto } from '../componentes/OverlayFoto';
+import { OverlayLeitor } from '../componentes/OverlayLeitor';
 import { OverlayVideo } from '../componentes/OverlayVideo';
 import { useAluno, useAlunos } from '../dados/alunos';
 import { apresentacaoDaSala, periodosDasFotos } from '../dados/regras';
@@ -14,7 +15,7 @@ import type { Foto, RespostaSala } from '../dados/tipos';
 import { AbasSala, abaValida } from './AbasSala';
 import { Apresentacao } from './Apresentacao';
 import { Colegas } from './Colegas';
-import { Fotos } from './Fotos';
+import { Fotos, type ItemGaleria } from './Fotos';
 import { LinhaDoTempo } from './LinhaDoTempo';
 import { Moldura, Titulo } from './Moldura';
 import type { Aba, PropsSala } from './estado';
@@ -49,14 +50,25 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
     [dados.opera, config.anoInicial],
   );
   const decadaOpera = decadasOpera.find((p) => p.inicio === st.decadaOpera) ?? decadasOpera[0];
-  // aba Informativos (Sala 01): álbum de fundadores e diretores, por década, com o visual de Fotos
-  const decadasInformativos = useMemo(
-    () => periodosDasFotos(dados.informativos ?? [], config.anoInicial, new Date().getFullYear(), true),
-    [dados.informativos, config.anoInicial],
-  );
+  // aba Informativos (Sala 01): o álbum de fundadores e diretores e os jornais em PDF, por década, com o visual
+  // de Fotos. O jornal entra na grade como um item com a capa (id negativo: vem antes das fotos do mesmo ano).
+  const publicacoes = useMemo(() => dados.publicacoes ?? [], [dados.publicacoes]);
+  const decadasInformativos = useMemo(() => {
+    const itens: ItemGaleria[] = [
+      ...(dados.informativos ?? []),
+      ...publicacoes.map((p) => ({
+        id: -p.id, ano: p.ano, legenda: p.titulo, credito: '', alt: p.titulo, src: p.capa, miniatura: p.capa,
+        largura: null, altura: null, publicacao: p,
+      })),
+    ];
+    return periodosDasFotos(itens, config.anoInicial, new Date().getFullYear(), true);
+  }, [dados.informativos, publicacoes, config.anoInicial]);
   const decadaInformativos = decadasInformativos.find((p) => p.inicio === st.decadaInformativos) ?? decadasInformativos[0];
-  // a foto ampliada percorre o período aberto da aba em que ela foi tocada
-  const periodoAberto = aba === 'opera' ? decadaOpera : aba === 'informativos' ? decadaInformativos : periodo;
+  const itensInformativos = decadaInformativos?.fotos ?? [];
+  const fotosInformativos = useMemo(() => itensInformativos.filter((i) => !i.publicacao), [itensInformativos]);
+  // a foto ampliada percorre as fotos do período aberto da aba em que ela foi tocada (sem os jornais)
+  const periodoAberto =
+    aba === 'opera' ? decadaOpera : aba === 'informativos' ? decadaInformativos && { ...decadaInformativos, fotos: fotosInformativos } : periodo;
   const videos = dados.videos;
   const videoDestaque = videos.find((v) => v.id === st.videoId) ?? videos.find((v) => v.destaque) ?? videos[0];
 
@@ -73,7 +85,9 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
   const dicas: Record<Aba, ReactNode> = {
     apresentacao: <><b>Toque em uma aba</b> para explorar este espaço</>,
     linha: <><b>Toque em um ano</b> para ver o que aconteceu</>,
-    informativos: <><b>Fundadores e diretores</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
+    informativos: publicacoes.length
+      ? <><b>Jornais, revistas e o álbum de fundadores e diretores</b> · toque para ler ou ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>
+      : <><b>Fundadores e diretores</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
     fotos: <><b>Toque em uma foto</b> para ampliar · escolha o período na lista {retrato ? 'acima' : 'à esquerda'}</>,
     opera: <><b>Ópera</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
     videos: VIDEOS_EM_CONSTRUCAO
@@ -100,12 +114,27 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
             aba === 'opera'
               ? { overlay: null, fotoAVistaOpera: indice }
               : aba === 'informativos'
-                ? { overlay: null, fotoAVistaInformativos: indice }
+                ? { overlay: null, fotoAVistaInformativos: Math.max(0, itensInformativos.indexOf(fotosInformativos[indice])) }
                 : { overlay: null, fotoAVista: indice },
           )
         }
       />
     );
+  } else if (ov?.tipo === 'leitor' && aba === 'informativos') {
+    const pub = publicacoes.find((p) => p.id === ov.id);
+    if (pub?.paginas.length) {
+      sobre = (
+        <OverlayLeitor
+          publicacao={pub}
+          pagina={Math.min(ov.pagina, pub.paginas.length - 1)}
+          aoMudar={(pagina) => mudar({ overlay: { tipo: 'leitor', id: pub.id, pagina } })}
+          // ao fechar, a grade rola até o jornal lido
+          aoFechar={() =>
+            mudar({ overlay: null, fotoAVistaInformativos: Math.max(0, itensInformativos.findIndex((i) => i.publicacao?.id === pub.id)) })
+          }
+        />
+      );
+    }
   } else if (ov?.tipo === 'fotoPerfil' && noPerfil && aluno.perfil?.fotos.length) {
     const { nome, fotos: doAluno } = aluno.perfil;
     // as fotos do aluno viram Foto para usar o mesmo overlay das salas (a posição é o id)
@@ -164,14 +193,18 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
       {aba === 'informativos' && (
         <Fotos
           nome="Informativos"
-          vazio="O álbum de fundadores e diretores está sendo preparado."
+          vazio="Os informativos e o álbum de fundadores e diretores estão sendo preparados."
           porDecada
           periodos={decadasInformativos}
           periodo={decadaInformativos}
           fotoAVista={st.fotoAVistaInformativos}
           icone={iconeDaFoto}
           aoPeriodo={(inicio) => mudar({ decadaInformativos: inicio, fotoAVistaInformativos: 0 })}
-          aoAbrir={(indice) => mudar({ overlay: { tipo: 'foto', indice } })}
+          aoAbrir={(indice) => {
+            const item = itensInformativos[indice];
+            if (item?.publicacao) mudar({ overlay: { tipo: 'leitor', id: item.publicacao.id, pagina: 0 } });
+            else if (item) mudar({ overlay: { tipo: 'foto', indice: fotosInformativos.indexOf(item) } });
+          }}
         />
       )}
       {aba === 'opera' && (

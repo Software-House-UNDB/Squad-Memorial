@@ -75,6 +75,9 @@ overlays fechados, busca limpa). Vídeo tocando não dispara o aviso. A foto amp
 - **Foto:** `Foto.save()` gera `exibicao` (lado maior 2560 px) e `miniatura` (480 px), JPEG, rotação corrigida e EXIF
   removido (`media.gerar_versao_imagem`). A **Sala** permite enviar várias fotos de uma vez com o mesmo ano e a mesma
   aba (Fotos, Informativos ou Ópera).
+- **Informativo em PDF:** `Publicacao.save()` gera a capa e uma imagem por página (`media.paginas_do_pdf`, lado maior
+  2400 px, e miniatura de 480 px). O PDF é conferido antes (abre? tem até 120 páginas?) e fica guardado só para a equipe.
+  A Sala 01 aceita vários PDFs de uma vez, com ano e título tirados do nome do arquivo.
 - **Vídeo:** depois de gravado, `signals.video_processar` lê duração e codec (ffprobe) e gera a capa (ffmpeg) se não houver.
 - Trocar ou apagar apaga os arquivos antigos do disco.
 
