@@ -11,6 +11,8 @@ erDiagram
   Sala ||--o{ Decada : "linha do tempo"
   Decada ||--o{ Acontecimento : "fatos (opcional)"
   Sala ||--o{ Foto : "Fotos, Informativos e Ópera"
+  Sala ||--o{ Publicacao : "jornais em PDF (Informativos)"
+  Publicacao ||--o{ PaginaPublicacao : "uma imagem por página"
   Sala ||--o{ Video : vídeos
   Aluno ||--o{ FotoAluno : "envia no check-in"
   Aluno ||--o{ RedeSocial : "até 3"
@@ -35,6 +37,18 @@ erDiagram
     image miniatura "480 px, gerada"
     int ano
     string legenda
+  }
+  Publicacao {
+    string titulo
+    int ano
+    file arquivo "o PDF"
+    image capa "720 px, gerada"
+    int total_paginas
+  }
+  PaginaPublicacao {
+    int numero
+    image imagem "2400 px, gerada"
+    image miniatura "480 px, gerada"
   }
   Aluno {
     string nome
@@ -63,6 +77,8 @@ erDiagram
 | `Decada` | um ponto da Linha do tempo | `rotulo` é o ano em destaque, `periodo` a etiqueta curta |
 | `Acontecimento` | fato de um ponto da linha do tempo | opcional |
 | `Foto` | foto da sala | `colecao` = `fotos`, `informativos` ou `opera` (as duas últimas só em sala com a aba ligada); versões geradas no upload |
+| `Publicacao` | jornal ou revista da aba Informativos | o PDF fica guardado; ao salvar, `gerar_paginas` cria a capa e uma `PaginaPublicacao` por página (`media.paginas_do_pdf`, pypdfium2). Só em sala com `aba_informativos`; até 120 páginas |
+| `PaginaPublicacao` | uma página do PDF em imagem | `numero`, `imagem` (lado maior 2400 px, para ler com zoom), `miniatura`; trocar o PDF refaz todas |
 | `Video` | vídeo da sala | duração, codec e capa lidos pelo ffmpeg; um `destaque` por sala (restrição no banco) |
 
 Campos comuns: `publicado` (aparece no totem), `demonstrativo` (conteúdo de exemplo, removível com
@@ -98,7 +114,7 @@ Os tipos do lado do app estão em `frontend/src/dados/tipos.ts`, que é o contra
 
 | Método e rota | Para quê | Resposta |
 |---|---|---|
-| `GET sala/<n>/` | tudo da sala, numa chamada | `versao`, `config`, `sala`, `demonstrativo`, `apresentacao`, `decadas`, `fotos`, `informativos`, `opera`, `videos` |
+| `GET sala/<n>/` | tudo da sala, numa chamada | `versao`, `config`, `sala`, `demonstrativo`, `apresentacao`, `decadas`, `fotos`, `informativos`, `publicacoes`, `opera`, `videos` |
 | `GET versao/?sala=<n>` | o totem pergunta se algo mudou | `{versao}` (hash) |
 | `GET alunos/?q=&ano=&decada=1990-1999&pagina=` | busca da Sala 06 | `total`, `pagina`, `paginas`, `porPagina` (12), `anos` (anos existentes), `resultados` |
 | `GET alunos/<id>/` | perfil | resumo + `recente`, `anosAta`, `fezCheckin`, `redes`, `fotos` (aprovadas), `colegas` (até 4), `totalColegas`, e os campos antigos `instagram`/`facebook` |
@@ -108,7 +124,9 @@ Os tipos do lado do app estão em `frontend/src/dados/tipos.ts`, que é o contra
 
 ### Detalhes
 
-- **`sala.abaInformativos`** diz se a sala tem a aba Informativos; essas fotos vêm só em `informativos`.
+- **`sala.abaInformativos`** diz se a sala tem a aba Informativos; essas fotos vêm só em `informativos`, e os jornais em
+  `publicacoes`: `{id, ano, titulo, descricao, capa, paginas: [{numero, src, miniatura, largura, altura}]}`. O PDF nunca
+  vai para o totem, só as imagens (em `/media/fotos/`, que o service worker guarda para o modo offline).
 - **`sala.abaOpera`** diz se a sala tem a aba Ópera; as fotos da coleção Ópera vêm só em `opera`, nunca em `fotos`.
 - **Sala 06:** `fotos` inclui as fotos aprovadas de ex-alunos e visitantes visíveis, com id negativo (para não colidir
   com as fotos da sala) e crédito "Enviada por Nome (ano · turma ou papel)".

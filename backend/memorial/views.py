@@ -30,6 +30,7 @@ from .models import (
     Decada,
     Foto,
     FotoAluno,
+    Publicacao,
     Sala,
     Video,
     chave_turma,
@@ -46,6 +47,7 @@ from .serializers import (
     montar_decada,
     montar_foto,
     montar_foto_de_aluno,
+    montar_publicacao,
     montar_sala,
     montar_video,
     registrar_checkin,
@@ -85,7 +87,7 @@ def calcular_versao(sala):
     partes = [f"sala:{sala.pk}:{sala.atualizado_em.isoformat()}", f"config:{config.atualizado_em.isoformat()}"]
     for modelo, filtro in (
         (Apresentacao, {"sala": sala}), (Decada, {"sala": sala}), (Acontecimento, {"decada__sala": sala}),
-        (Foto, {"sala": sala}), (Video, {"sala": sala}),
+        (Foto, {"sala": sala}), (Publicacao, {"sala": sala}), (Video, {"sala": sala}),
     ):
         agg = modelo.objects.filter(**filtro).aggregate(n=Count("id"), m=Max("atualizado_em"))
         partes.append(f"{modelo.__name__}:{agg['n']}:{agg['m']}")
@@ -107,10 +109,14 @@ def sala(request, numero):
         if s.tem_aba(f.colecao):
             por_colecao[f.colecao].append(f)
     fotos, informativos, opera = (por_colecao[c] for c in (Foto.Colecao.FOTOS, Foto.Colecao.INFORMATIVOS, Foto.Colecao.OPERA))
+    publicacoes = (
+        list(Publicacao.objects.filter(sala=s, publicado=True).exclude(total_paginas=0).prefetch_related("paginas"))
+        if s.aba_informativos else []
+    )
     videos = list(Video.objects.filter(sala=s, publicado=True))
     apresentacao = Apresentacao.objects.filter(sala=s, publicado=True).first()
     decadas = list(Decada.objects.filter(sala=s, publicado=True).prefetch_related("acontecimentos"))
-    demonstrativo = any(x.demonstrativo for x in (*fotos, *informativos, *opera, *videos, *decadas)) or bool(
+    demonstrativo = any(x.demonstrativo for x in (*fotos, *informativos, *publicacoes, *opera, *videos, *decadas)) or bool(
         apresentacao and apresentacao.demonstrativo
     )
     if s.tipo == Sala.Tipo.FECHAMENTO:
@@ -128,6 +134,7 @@ def sala(request, numero):
         "decadas": [montar_decada(d) for d in decadas],
         "fotos": [montar_foto(f) for f in fotos] + fotos_alunos,
         "informativos": [montar_foto(f) for f in informativos],
+        "publicacoes": [montar_publicacao(p) for p in publicacoes],
         "opera": [montar_foto(f) for f in opera],
         "videos": [montar_video(v) for v in videos],
     }, headers={"Cache-Control": "no-cache"})

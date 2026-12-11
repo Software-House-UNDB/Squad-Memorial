@@ -29,6 +29,7 @@ Organizados por assunto em classes (`tests.py`):
 | `PrivacidadeTests` | e-mail nunca na API, quem aparece, fotos de ex-alunos na Sala 06, versão |
 | `CheckinDiretoTests`, `CheckinTests` | check-in nos dois modos, código, limites, visitante, ATA, fotos |
 | `SalaTests`, `SeisEspacosTests` | API da sala, Informativos, Ópera, salas inativas, as 6 salas |
+| `PublicacaoTests`, `ImportarInformativosTests` | jornais em PDF: páginas e capa geradas, troca e remoção de arquivos, API sem PDF, nomes de arquivo, envio pelo painel e pelo comando |
 | `ExemploTests`, `TextosTests` | `carregar_exemplo` e `carregar_textos` |
 | `RegistroTests` | entradas e saídas, remoção LGPD |
 | `AprovacaoTests`, `EmailTesteTests`, `EmailVisualTests` | aprovação, avisos por e-mail (só para a caixa do Memorial), visual dos e-mails |
@@ -49,7 +50,7 @@ docker compose exec backend python manage.py carregar_exemplo --limpar
 cd frontend && URL=http://localhost:8080/ npm run test:e2e
 ```
 
-Cobre, entre outros: as 6 salas pela URL, abas, Linha do tempo, Fotos (períodos), Informativos e Ópera (décadas, foto ampliada),
+Cobre, entre outros: as 6 salas pela URL, abas, Linha do tempo, Fotos (períodos), Informativos e Ópera (décadas, foto ampliada), o leitor de jornais no toque, deitado e em pé (virar arrastando, dois toques, pinça, miniaturas, Voltar),
 Sala 06 (busca por nome e turma, filtros, rolagem em blocos, perfil, colegas), check-in de ex-aluno e de visitante
 (validação, código, rede social, aparecimento na Sala 06 sem recarregar), toque no campo de busca sem acionar filtro,
 e que a API nunca devolve e-mail. As capturas ficam em `frontend/.impeccable/review/e2e/`.

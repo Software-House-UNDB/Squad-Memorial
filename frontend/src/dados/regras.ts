@@ -108,11 +108,12 @@ export function nomeCurto(nome: string): string {
 
 // ---------------------------------------------------------------- períodos de fotos
 
-export interface Periodo {
+export interface Periodo<T extends { id: number; ano: number } = Foto> {
   inicio: number;
   fim: number;
   rotulo: string;
-  fotos: Foto[];
+  /** Os itens do período (fotos; na aba Informativos, também os jornais), por ano. */
+  fotos: T[];
 }
 
 /**
@@ -120,7 +121,12 @@ export interface Periodo {
  * com o último bloco terminando no ano atual. Só voltam os blocos que têm foto.
  * Com `porDecada` (Sala 06), os blocos são as mesmas décadas dos chips da busca (1958 – 1969, 1970 – 1979, …).
  */
-export function periodosDasFotos(fotos: Foto[], anoInicial: number, anoAtual: number, porDecada = false): Periodo[] {
+export function periodosDasFotos<T extends { id: number; ano: number } = Foto>(
+  fotos: T[],
+  anoInicial: number,
+  anoAtual: number,
+  porDecada = false,
+): Periodo<T>[] {
   const faixas = porDecada ? decadas(anoInicial, anoAtual) : null;
   const faixaDe = (ano: number): [number, number] => {
     if (faixas?.length) {
@@ -129,7 +135,7 @@ export function periodosDasFotos(fotos: Foto[], anoInicial: number, anoAtual: nu
     const inicio = anoInicial + Math.floor((ano - anoInicial) / 5) * 5;
     return [inicio, inicio + 4 > anoAtual && inicio <= anoAtual ? anoAtual : inicio + 4];
   };
-  const blocos = new Map<number, { fim: number; fotos: Foto[] }>();
+  const blocos = new Map<number, { fim: number; fotos: T[] }>();
   for (const f of fotos) {
     const [inicio, fim] = faixaDe(f.ano);
     const bloco = blocos.get(inicio);

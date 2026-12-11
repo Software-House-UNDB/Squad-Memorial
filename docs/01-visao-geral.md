@@ -25,8 +25,10 @@ ela tem a aba Colegas; o campo `aba_informativos` decide se ela tem a aba Inform
 - **Linha do tempo:** 7 pontos (um marco por ponto, com ano, etiqueta, título, resumo e foto).
 - **Fotos:** as fotos da sala agrupadas em períodos de 5 anos (na Sala 06, por década, incluindo as fotos aprovadas
   que ex-alunos e visitantes enviaram no check-in). Toque amplia a foto.
-- **Informativos** (só na Sala 01, antes de Fotos): o álbum de fundadores e diretores. Mesmo visual de Fotos,
-  sempre por década.
+- **Informativos** (só na Sala 01, antes de Fotos): os jornais e revistas da escola (enviados em PDF) e o álbum de
+  fundadores e diretores, juntos e por década, com o visual de Fotos. O jornal aparece pela capa; tocar abre o **leitor**:
+  as páginas em tela cheia (deitado, aos pares como uma revista aberta), virar arrastando para o lado, ampliar com dois
+  toques, pinça ou o botão +, e miniaturas para ir direto a uma página.
 - **Ópera** (só na Sala de Artes): igual a Fotos, sempre por década, com acabamento de galeria (moldura dupla vinho
   e dourada).
 - **Vídeos:** destaque, lista e player. **Hoje desligada** por uma chave do frontend

@@ -251,7 +251,7 @@ for (const [w, h] of TELAS) {
     confere((await p.locator('.tt-fotos--opera').count()) === 0, 'Informativos usa o visual de Fotos');
     const rotulos = await p.locator('.tt-per__lista button .num:not(small)').allInnerTexts();
     confere(rotulos[0] === '1958 – 1969' && rotulos.slice(1).every((r) => r.slice(3, 4) === '0'), `décadas: ${rotulos}`);
-    confere((await p.locator('.tt-rod__dica').innerText()).includes('Fundadores e diretores'), 'dica do rodapé');
+    confere(/fundadores e diretores/i.test(await p.locator('.tt-rod__dica').innerText()), 'dica do rodapé');
     await p.locator('.tt-per__lista button', { hasText: '1970 – 1979' }).click();
     await p.locator('.tt-galeria__grade .m-pol', { hasText: 'Posse da segunda diretoria' }).click();
     await p.locator('.m-ov__leg', { hasText: 'Posse da segunda diretoria' }).waitFor();
@@ -264,6 +264,81 @@ for (const [w, h] of TELAS) {
     confere((await p.locator('.tt-per__rot').innerText()) === 'PERÍODOS DE 5 ANOS', 'Fotos continua em 5 anos');
     const api = await p.evaluate(async () => (await (await fetch('/api/memorial/sala/1/')).json()));
     confere(!api.fotos.some((f) => /fundadores na inauguração/.test(f.legenda)) && api.informativos.length === 8, 'álbum separado de Fotos');
+  });
+
+  await verificar('Sala 01 · Informativos: jornal em PDF abre no leitor (virar, ampliar, pinça, miniaturas), no toque', async () => {
+    for (const [tw, th] of [[1920, 1080], [1080, 1920]]) {
+      const tctx = await navegador.newContext({ ...CERT, viewport: { width: tw, height: th }, hasTouch: true });
+      const t = await novaPagina(tctx, `leitor ${tw}`);
+      const pdfs = [];
+      t.on('request', (r) => /\.pdf($|\?)/i.test(r.url()) && pdfs.push(r.url()));
+      const deitado = tw > th;
+      await abrir(t, 'sala=1');
+      await t.getByRole('tab', { name: 'Informativos' }).tap();
+      await t.locator('.tt-per__lista button', { hasText: '1990 – 1999' }).tap();
+      await t.locator('.tt-galeria__cont', { hasText: '2 publicações · 1 foto' }).waitFor();
+      confere((await t.locator('.tt-per__lista button.is-ativo small').innerText()) === '3 itens', 'contagem curta na década');
+      // a foto do mesmo período continua abrindo ampliada, sem os jornais no meio
+      await t.locator('.tt-galeria__grade .m-pol:not(.m-pub)').first().tap();
+      confere(/FOTO 1 DE 1/.test(await t.locator('.m-ov__leg small').innerText()), 'a foto ampliada conta só as fotos');
+      await t.locator('.m-ov__fechar').tap();
+      await t.locator('.m-ov').waitFor({ state: 'detached' });
+
+      await t.getByRole('button', { name: /^Ler Informativo de exemplo · Outubro/ }).tap();
+      const info = t.locator('.m-leitor__info small');
+      await info.filter({ hasText: 'PÁGINA 1 DE 4' }).waitFor();
+      confere((await t.locator('.m-leitor__folha').count()) === 1, 'a capa abre sozinha');
+      await t.waitForTimeout(500); // o overlay entra com fade e a página carrega
+      await t.screenshot({ path: `${CAPTURAS}leitor-${tw}x${th}-capa.png` });
+      // arrastar para a esquerda vira a página (deitado, as páginas em pé vão aos pares)
+      const area = await t.locator('.m-leitor__gestos').boundingBox();
+      const cdp = await tctx.newCDPSession(t);
+      // o Chrome descarta o primeiro toque depois de um arraste sintético (CDP), até numa página em branco:
+      // um toque no título, que não faz nada, "assenta" o gesto antes do próximo toque de verdade
+      const toque = async (type, pontos) => {
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pontos });
+        if (type === 'touchEnd') await t.locator('.m-leitor__cab').tap();
+      };
+      const cx = area.x + area.width / 2;
+      const cy = area.y + area.height / 2;
+      await toque('touchStart', [{ x: cx + 200, y: cy, id: 1 }]);
+      for (const d of [150, 50, -50, -150]) await toque('touchMove', [{ x: cx + d, y: cy, id: 1 }]);
+      await toque('touchEnd', []);
+      await info.filter({ hasText: deitado ? 'PÁGINAS 2–3 DE 4' : 'PÁGINA 2 DE 4' }).waitFor();
+      confere((await t.locator('.m-leitor__folha').count()) === (deitado ? 2 : 1), 'revista aberta só deitado');
+      await t.screenshot({ path: `${CAPTURAS}leitor-${tw}x${th}-paginas.png` });
+      // dois toques ampliam; com zoom, arrastar passeia pela página em vez de virar
+      await t.touchscreen.tap(cx, cy);
+      await t.waitForTimeout(80);
+      await t.touchscreen.tap(cx, cy);
+      await t.locator('.m-leitor__zoom span', { hasText: '250%' }).waitFor();
+      await toque('touchStart', [{ x: cx + 150, y: cy, id: 1 }]);
+      for (const d of [100, 0, -100]) await toque('touchMove', [{ x: cx + d, y: cy, id: 1 }]);
+      await toque('touchEnd', []);
+      await t.waitForTimeout(300);
+      confere((await info.innerText()).startsWith(deitado ? 'PÁGINAS 2–3' : 'PÁGINA 2 '), 'com zoom o arraste não vira a página');
+      await t.screenshot({ path: `${CAPTURAS}leitor-${tw}x${th}-zoom.png` });
+      await t.getByRole('button', { name: 'Reduzir' }).tap();
+      await t.getByRole('button', { name: 'Reduzir' }).tap();
+      await t.locator('.m-leitor__zoom span', { hasText: '100%' }).waitFor();
+      // pinça abre o zoom
+      await toque('touchStart', [{ x: cx - 40, y: cy, id: 1 }, { x: cx + 40, y: cy, id: 2 }]);
+      for (const d of [80, 140, 200]) await toque('touchMove', [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }]);
+      await toque('touchEnd', []);
+      const escala = Number.parseInt(await t.locator('.m-leitor__zoom span').innerText(), 10);
+      confere(escala > 150, `a pinça ampliou só até ${escala}%`);
+      // a miniatura leva direto à página; a última não tem "próxima"
+      await t.getByRole('button', { name: 'Página 4', exact: true }).tap();
+      await info.filter({ hasText: 'PÁGINA 4 DE 4' }).waitFor();
+      confere(await t.getByRole('button', { name: 'Próxima página' }).isDisabled(), 'última página sem próxima');
+      confere((await t.locator('.m-leitor__zoom span').innerText()) === '100%', 'página nova abre sem zoom');
+      // Voltar do Android fecha o leitor e fica na mesma década
+      await t.goBack();
+      await t.locator('.m-leitor').waitFor({ state: 'detached' });
+      confere((await t.locator('.tt-per__lista button.is-ativo .num').first().innerText()) === '1990 – 1999', 'voltou para a década');
+      confere(pdfs.length === 0, `o totem baixou PDF: ${pdfs}`);
+      await tctx.close();
+    }
   });
 
   await verificar('Sala de Artes: aba exclusiva Ópera, por década, ao lado de Fotos', async () => {

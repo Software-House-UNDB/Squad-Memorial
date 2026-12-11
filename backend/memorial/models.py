@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.utils.deconstruct import deconstructible
 
 from . import redes
-from .media import gerar_versao_imagem
+from .media import PdfInvalido, capa_do_pdf, contar_paginas_pdf, gerar_versao_imagem, paginas_do_pdf
 
 ANO_MINIMO = 1900
 
@@ -312,6 +312,89 @@ class Foto(ItemSala):
         if self.sala_id and not self.sala.tem_aba(self.colecao):
             aba = self.Colecao(self.colecao).label.split(" (")[0]
             raise ValidationError({"colecao": f"{self.sala} não tem a aba {aba}. Ligue \"aba {aba}\" na sala ou use Fotos."})
+
+
+class Publicacao(ItemSala):
+    """Jornal ou revista da escola em PDF, na aba Informativos (por década).
+
+    O totem não abre PDF: no envio, cada página vira uma imagem (PaginaPublicacao) e a primeira, a capa.
+    """
+
+    titulo = models.CharField(
+        "título", max_length=80,
+        help_text='Ex.: "Dom Bosco In · Outubro". O ano aparece à parte, no cartão.',
+    )
+    ano = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(ANO_MINIMO)], help_text="Define a década em que o informativo aparece.",
+    )
+    descricao = models.CharField(
+        "descrição", max_length=140, blank=True, help_text='Opcional. Ex.: "Edição dos 37 anos do colégio".',
+    )
+    arquivo = models.FileField(
+        "arquivo PDF", upload_to=_caminho("informativos/pdf"), validators=[FileExtensionValidator(["pdf"])],
+        help_text="O PDF do jornal ou revista (até 120 páginas). As páginas viram imagens ao salvar: "
+        "pode levar alguns segundos.",
+    )
+    # Fica em fotos/ de propósito: o service worker do totem guarda /media/fotos/ para o modo offline.
+    capa = models.ImageField(upload_to=_caminho("fotos/informativos/capas"), blank=True, editable=False)
+    total_paginas = models.PositiveSmallIntegerField("páginas", default=0, editable=False)
+
+    class Meta:
+        ordering = ["sala", "ano", "ordem", "id"]
+        verbose_name = "informativo (PDF)"
+        verbose_name_plural = "informativos (PDF)"
+
+    def __str__(self):
+        return f"{self.ano} · {self.titulo}"
+
+    def save(self, *args, **kwargs):
+        mudou = _arquivo_mudou(self, "arquivo")
+        if mudou:
+            self.capa = capa_do_pdf(self.arquivo) if self.arquivo else None
+        super().save(*args, **kwargs)
+        if mudou:
+            self.gerar_paginas()
+
+    def clean(self):
+        super().clean()
+        if self.sala_id and not self.sala.aba_informativos:
+            raise ValidationError({"sala": f"{self.sala} não tem a aba Informativos. Ligue \"aba Informativos\" na sala."})
+        if self.arquivo and _arquivo_mudou(self, "arquivo"):
+            try:
+                contar_paginas_pdf(self.arquivo)
+            except PdfInvalido as erro:
+                raise ValidationError({"arquivo": str(erro)}) from None
+
+    def gerar_paginas(self):
+        """Refaz as imagens das páginas a partir do PDF (as antigas saem do disco pelo signal)."""
+        for antiga in self.paginas.all():
+            antiga.delete()
+        total = 0
+        if self.arquivo:
+            for total, (leitura, miniatura, largura, altura) in enumerate(paginas_do_pdf(self.arquivo), start=1):
+                PaginaPublicacao.objects.create(
+                    publicacao=self, numero=total, imagem=leitura, miniatura=miniatura, largura=largura, altura=altura,
+                )
+        Publicacao.objects.filter(pk=self.pk).update(total_paginas=total)
+        self.total_paginas = total
+
+
+class PaginaPublicacao(models.Model):
+    publicacao = models.ForeignKey(Publicacao, on_delete=models.CASCADE, related_name="paginas")
+    numero = models.PositiveSmallIntegerField("página")
+    imagem = models.ImageField(upload_to=_caminho("fotos/informativos/paginas"))
+    miniatura = models.ImageField(upload_to=_caminho("fotos/informativos/miniaturas"))
+    largura = models.PositiveIntegerField()
+    altura = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["publicacao", "numero"]
+        verbose_name = "página de publicação"
+        verbose_name_plural = "páginas de publicações"
+        constraints = [models.UniqueConstraint(fields=["publicacao", "numero"], name="uma_pagina_por_numero")]
+
+    def __str__(self):
+        return f"{self.publicacao} · página {self.numero}"
 
 
 class Video(ItemSala):

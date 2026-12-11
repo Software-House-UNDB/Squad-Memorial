@@ -5,7 +5,7 @@ celular** do visitante. Quem faz o check-in na entrada pode ser encontrado pelos
 
 | Sala | Nome | Título no totem | O totem mostra |
 |---|---|---|---|
-| 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo (7 pontos, um marco por ano), **Informativos** (álbum de fundadores e diretores, por década), Fotos (períodos de 5 anos) e Vídeos (por ora, aviso "em produção") |
+| 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo (7 pontos, um marco por ano), **Informativos** (jornais e revistas em PDF, com leitor de páginas, e o álbum de fundadores e diretores, por década), Fotos (períodos de 5 anos) e Vídeos (por ora, aviso "em produção") |
 | 02 | Diretores | Liderança e Legado | idem |
 | 03 | Educadores | Mestres de Gerações | idem |
 | 04 | Artes | Palco e Ateliê | idem, mais a aba **Ópera** (fotos exclusivas, por década) |
@@ -68,7 +68,7 @@ pelo celular do visitante (rede da escola com Wi-Fi aberto, ou um domínio públ
 `carregar_exemplo` carrega o conteúdo do tour (`backend/memorial/exemplo/tour.json`, igual ao
 `frontend/src/dados/exemplo.json` do modo demo; mude os dois juntos, à mão). Em cada espaço: apresentação, 7 pontos na linha do tempo, fotos de exemplo em todos os
 períodos (sem imagem real: o totem mostra uma moldura provisória) e vídeos curtos (precisa de ffmpeg,
-que já vem na imagem), 22 ex-alunos e 3 visitantes fictícios e 12 fotos da Ópera na Sala de Artes. Tudo fica marcado como **demonstrativo**
+que já vem na imagem), 22 ex-alunos e 3 visitantes fictícios e 12 fotos da Ópera na Sala de Artes e 3 jornais em PDF de exemplo na aba Informativos. Tudo fica marcado como **demonstrativo**
 (campo `demonstrativo` da API e do banco), mas o totem **não mostra mais** "Conteúdo de exemplo" no rodapé nem o crédito
 nas fotos: o frontend não exibe esse campo.
 
@@ -122,6 +122,17 @@ tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /o
 
 `--aba opera` manda para a aba Ópera (Sala 04) e `--aba informativos` para a aba Informativos (Sala 01, com `--sala 1`); `--simular` confere sem gravar. Detalhes em [`docs/08-operacao.md`](docs/08-operacao.md).
 
+**Jornais e revistas em PDF** (aba Informativos da Sala 01): `importar_informativos` põe uma pasta de PDFs de uma vez. O
+ano e o título saem do nome do arquivo (`1995 Dom Bosco In_Out_.pdf` vira 1995, "Dom Bosco In · Outubro"), e cada página
+vira imagem no servidor (o totem nunca abre PDF):
+
+```bat
+tar -cf - -C "C:\Users\voce\Informativos" . | ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_informativos -"
+```
+
+Rodar de novo não duplica (pula título e ano iguais); `--ano 2000` vale para os arquivos sem ano no nome. Pelo painel:
+**Salas › Sala 01 › Adicionar informativos (PDF)**, ou um a um em **Informativos (PDF)**.
+
 ## Textos das salas
 
 O `entrypoint.sh` roda `carregar_textos` toda vez que o backend sobe. Ele grava a apresentação e os 7 pontos da linha do tempo
@@ -143,6 +154,7 @@ nem ex-alunos.
 | **Salas** | nome, título, subtítulo e cor de cada sala; apresentação, décadas e vídeos na própria página (também na Sala 06); **Adicionar fotos** envia várias de uma vez, todas com o ano e a aba (Fotos, Informativos ou Ópera) informados; **aba Informativos** liga o álbum de fundadores e diretores (já ligada na Sala 01); **aba Ópera** liga a aba exclusiva (já ligada na Sala de Artes) |
 | **Apresentações** | título, texto (parágrafos separados por linha em branco), foto de época, legenda e ícone; uma por sala |
 | **Décadas** | os pontos da linha do tempo: **rótulo** (o ano em destaque, ex.: `1958`), **período** (a etiqueta curta, ex.: `Pequeno Polegar`), título, resumo, ícone e foto. **Acontecimentos** são opcionais: a lista só aparece no painel do ponto quando há algum |
+| **Informativos (PDF)** | jornal ou revista em PDF (até 120 páginas): título, ano (define a década), descrição; ao salvar, gera a capa e as imagens das páginas (aparecem na própria página do cadastro). Só em sala com a aba Informativos |
 | **Fotos** | imagem, ano (define o período de 5 anos; na Ópera, a década), **aba** (Fotos, Informativos ou Ópera), legenda (até 140), crédito, texto alternativo. Fotos da Ópera aparecem só na aba exclusiva Ópera, por década, com acabamento de palco; as de Informativos só na aba Informativos da Sala 01, por década |
 | **Vídeos** | arquivo, capa (automática se vazia), tipo, **destaque** (um por sala), legenda WebVTT opcional |
 | **Ex-alunos** | filtros por status e ano; ações **Aprovar** e **Ocultar**; o e-mail só aparece aqui |
@@ -240,7 +252,7 @@ Pelo Admin também dá: em Admin › Usuários, crie o usuário, marque **Membro
 
 | Endpoint | Uso |
 |---|---|
-| `GET sala/<n>/` | tudo que o totem da sala precisa: `{versao, config, sala, demonstrativo, apresentacao, decadas, fotos, informativos, opera, videos}` (`informativos` só com `sala.abaInformativos`, `opera` só com `sala.abaOpera`) |
+| `GET sala/<n>/` | tudo que o totem da sala precisa: `{versao, config, sala, demonstrativo, apresentacao, decadas, fotos, informativos, publicacoes, opera, videos}` (`informativos` e `publicacoes` só com `sala.abaInformativos`, `opera` só com `sala.abaOpera`) |
 | `GET versao/?sala=<n>` | `{"versao": "…"}`, muda só quando algo daquela sala (ou a configuração) muda |
 | `GET alunos/?q=&ano=&decada=1990-1999&pagina=` | busca no diretório (12 por página), recentes primeiro; ex-alunos e visitantes (`visitante`, `papel`) |
 | `GET alunos/<id>/` | perfil, `redes` (lista), fotos **aprovadas**, até 4 colegas da mesma turma e `totalColegas` (o total exato) |

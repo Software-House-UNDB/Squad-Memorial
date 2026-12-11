@@ -18,6 +18,8 @@ from .models import (
     Decada,
     Foto,
     FotoAluno,
+    PaginaPublicacao,
+    Publicacao,
     Registro,
     Sala,
     Video,
@@ -48,6 +50,26 @@ def foto_limpar_antigas(sender, instance, **kwargs):
 @receiver(post_delete, sender=Foto)
 def foto_apagar_arquivos(sender, instance, **kwargs):
     _apagar(instance.imagem, instance.exibicao, instance.miniatura)
+
+
+# ---------------------------------------------------------------- informativos em PDF
+
+@receiver(pre_save, sender=Publicacao)
+def publicacao_limpar_antigos(sender, instance, **kwargs):
+    """Ao trocar o PDF, remove do disco o PDF e a capa antigos (as páginas saem em gerar_paginas)."""
+    antigo = _anterior(sender, instance)
+    if antigo and antigo.arquivo.name != instance.arquivo.name:
+        _apagar(antigo.arquivo, antigo.capa)
+
+
+@receiver(post_delete, sender=Publicacao)
+def publicacao_apagar_arquivos(sender, instance, **kwargs):
+    _apagar(instance.arquivo, instance.capa)
+
+
+@receiver(post_delete, sender=PaginaPublicacao)
+def pagina_apagar_arquivos(sender, instance, **kwargs):
+    _apagar(instance.imagem, instance.miniatura)
 
 
 # ---------------------------------------------------------------- fotos de época
@@ -148,7 +170,9 @@ def _cadastro_removido(sender, instance, **kwargs):
     registrar(Registro.Tipo.CADASTRO_REMOVIDO, f"{_rotulo(instance)}: {instance}")
 
 
-for _modelo in (Sala, Apresentacao, Decada, Acontecimento, Foto, Video, ConfiguracaoMemorial, get_user_model()):
+for _modelo in (
+    Sala, Apresentacao, Decada, Acontecimento, Foto, Publicacao, Video, ConfiguracaoMemorial, get_user_model(),
+):
     post_save.connect(_cadastro_salvo, sender=_modelo, dispatch_uid=f"registro_salvo_{_modelo.__name__}")
     post_delete.connect(_cadastro_removido, sender=_modelo, dispatch_uid=f"registro_removido_{_modelo.__name__}")
 

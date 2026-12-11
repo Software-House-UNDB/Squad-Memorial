@@ -34,6 +34,7 @@ Prefixo: `docker compose -f docker-compose.prod.yml exec backend python manage.p
 | `testar_email [destinatario]` | conferir o SMTP antes de abrir ao público ou após mudar o `.env` |
 | `importar_ata - --simular < ata.xlsx` e depois sem `--simular` | importar as ATAs da escola (use `exec -T`) |
 | `importar_fotos - --sala 4 --ano 1985 --legenda "..."` | fotos de uma pasta numa sala, todas com o mesmo ano e legenda (ver abaixo) |
+| `importar_informativos -` | jornais e revistas em PDF na aba Informativos da Sala 01 (ver abaixo) |
 | `carregar_exemplo` / `--remover` / `--limpar` | conteúdo de exemplo (avaliar telas) |
 | `carregar_textos` | textos padrão das salas onde estiver vazio (já roda ao subir) |
 | `migrate`, `showmigrations` | conferir migrações (já roda ao subir) |
@@ -60,6 +61,27 @@ tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /o
   corrigida e sem metadados, como no painel.
 - As fotos entram publicadas, na ordem do nome do arquivo. Os totens mostram na próxima atualização (até 5 min). Para
   ajustar legenda ou ano de uma foto, use o painel (Cadastros › Fotos).
+
+## Adicionar jornais e revistas em PDF (aba Informativos)
+
+O comando `importar_informativos` põe uma pasta de PDFs na aba Informativos da Sala 01. O **ano e o título saem do nome
+do arquivo**, então dá para mandar a pasta inteira de uma vez, do Prompt de Comando do Windows:
+
+```bat
+chcp 65001
+tar -cf - -C "C:\Users\voce\Informativos" . | ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_informativos -"
+```
+
+- Nomes: `1995 Dom Bosco In_Out_.pdf` vira 1995, "Dom Bosco In · Outubro"; `2004. Dom Bosco In_Dez_.pdf` vira 2004,
+  "Dom Bosco In · Dezembro"; `1986 Calendário_Dom Bosco_1986.pdf` vira 1986, "Calendário · Dom Bosco". Os meses abreviados
+  (Jan … Dez) viram o nome completo.
+- Arquivo sem ano no começo do nome (`Dom Bosco Integral.pdf`) é pulado e listado; rode de novo com `--ano 2000` para ele.
+- Rodar de novo **não duplica**: um informativo com o mesmo título e ano na sala é pulado. Os `._arquivo.pdf` que o macOS
+  deixa na pasta são ignorados.
+- Cada página vira imagem no servidor (cerca de 0,2 s por página); o totem nunca baixa o PDF. Até 120 páginas por arquivo.
+- `--simular` confere tudo (inclusive se o PDF abre) sem gravar. Títulos, anos e descrições se ajustam depois no painel
+  (**Informativos (PDF)**), que também mostra as páginas geradas. No painel, **Salas › Sala 01 › Adicionar informativos
+  (PDF)** aceita vários PDFs de uma vez, com a mesma regra de nomes.
 
 ## Variáveis de ambiente
 

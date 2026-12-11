@@ -3,14 +3,39 @@
  * de cada foto; à direita o período inteiro numa grade de polaroides que rola na vertical (dedo, mouse ou
  * roda). Cabem 4 × 2 na tela deitada e 2 × 4 em pé; as setas avançam uma tela de cada vez.
  *
+ * Na aba Informativos (Sala 01) os jornais e revistas em PDF entram na mesma grade, pelo ano, com a capa
+ * (CartaoPublicacao); tocar abre o leitor de páginas em vez da foto ampliada.
+ *
  * Variante "opera" (aba exclusiva da Sala de Artes): mesma navegação, por década, num cartão claro de galeria
  * com moldura dupla vinho e dourada.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CartaoPublicacao } from '../componentes/CartaoPublicacao';
 import { Icone } from '../componentes/Icone';
 import { Polaroide } from '../componentes/Polaroide';
 import type { Periodo } from '../dados/regras';
-import type { Foto } from '../dados/tipos';
+import type { Foto, Publicacao } from '../dados/tipos';
+
+/** Item da grade: uma foto ou, na aba Informativos, um jornal (com a capa no lugar da foto). */
+export type ItemGaleria = Foto & { publicacao?: Publicacao };
+
+/** Na lista de décadas, curto: "3 fotos", "2 publicações" ou, misturado, "5 itens". */
+export function contagemCurta(itens: ItemGaleria[]) {
+  const pubs = itens.filter((i) => i.publicacao).length;
+  if (pubs && pubs < itens.length) return `${itens.length} itens`;
+  return contagem(itens);
+}
+
+/** "3 fotos", "2 publicações" ou "2 publicações · 3 fotos". */
+export function contagem(itens: ItemGaleria[]) {
+  const pubs = itens.filter((i) => i.publicacao).length;
+  const fotos = itens.length - pubs;
+  const partes = [
+    pubs ? `${pubs} ${pubs === 1 ? 'publicação' : 'publicações'}` : '',
+    fotos || !pubs ? `${fotos} ${fotos === 1 ? 'foto' : 'fotos'}` : '',
+  ];
+  return partes.filter(Boolean).join(' · ');
+}
 
 interface Props {
   /** Sala 06: os blocos são décadas (o rótulo da lista muda). */
@@ -21,8 +46,8 @@ interface Props {
   nome?: string;
   /** Texto quando não há nenhuma foto. */
   vazio?: string;
-  periodos: Periodo[];
-  periodo: Periodo | undefined;
+  periodos: Periodo<ItemGaleria>[];
+  periodo: Periodo<ItemGaleria> | undefined;
   /** Foto (posição no período) que deve estar à vista: a última ampliada, ao voltar do overlay. */
   fotoAVista: number;
   icone: (f: Foto) => string;
@@ -151,7 +176,7 @@ export function Fotos({
               onClick={() => aoPeriodo(p.inicio)}
             >
               <span className="num">{p.rotulo}</span>
-              <small className="num">{p.fotos.length} {p.fotos.length === 1 ? 'foto' : 'fotos'}</small>
+              <small className="num">{contagemCurta(p.fotos)}</small>
             </button>
           ))}
         </div>
@@ -162,7 +187,7 @@ export function Fotos({
           {opera && <span className="tt-opera__selo">Ópera · Coleção exclusiva</span>}
           <h2 className="serif num">{periodo.rotulo}</h2>
           <span className="tt-galeria__cont num">
-            {total} {total === 1 ? 'foto' : 'fotos'} · mostrando {de} a {ate}
+            {contagem(periodo.fotos)} · mostrando {de} a {ate}
           </span>
           <span className="tt-galeria__setas">
             <button type="button" className="m-seta" onClick={() => passarTela(-1)} disabled={topo <= 0} aria-label="Fotos anteriores">
@@ -180,7 +205,10 @@ export function Fotos({
           </span>
         </header>
         <div className="tt-galeria__grade rola" ref={grade} onScroll={aoRolar}>
-          {periodo.fotos.map((f, i) => (
+          {periodo.fotos.map((f, i) =>
+            f.publicacao ? (
+              <CartaoPublicacao key={`p${f.publicacao.id}`} publicacao={f.publicacao} posicao={i} aoTocar={() => aoAbrir(i)} />
+            ) : (
             <Polaroide
               key={f.id}
               src={f.miniatura}
@@ -192,7 +220,8 @@ export function Fotos({
               posicao={i}
               aoTocar={() => aoAbrir(i)}
             />
-          ))}
+            ),
+          )}
         </div>
       </section>
     </div>

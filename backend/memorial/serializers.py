@@ -73,6 +73,17 @@ def montar_foto(f):
     }
 
 
+def montar_publicacao(p):
+    """Jornal ou revista da aba Informativos: a capa e as páginas já em imagem (o totem não abre PDF)."""
+    return {
+        "id": p.pk, "ano": p.ano, "titulo": p.titulo, "descricao": p.descricao, "capa": _url(p.capa),
+        "paginas": [
+            {"numero": g.numero, "src": _url(g.imagem), "miniatura": _url(g.miniatura), "largura": g.largura, "altura": g.altura}
+            for g in p.paginas.all()
+        ],
+    }
+
+
 def montar_foto_de_aluno(f):
     """Foto aprovada de ex-aluno na aba Fotos da Sala 06, no mesmo formato das fotos da sala.
 

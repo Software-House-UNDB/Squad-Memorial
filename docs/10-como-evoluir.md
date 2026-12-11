@@ -47,7 +47,7 @@ Exemplo real: o campo `colecao` da `Foto` (aba Ópera).
 
 ## Receita 2: uma aba nova numa sala
 
-Exemplos reais: a aba **Ópera** (PR #44) e a aba **Informativos** da Sala 01 (`0028_aba_informativos.py`). Siga os mesmos pontos:
+Exemplos reais: a aba **Ópera** (PR #44) e a aba **Informativos** da Sala 01 (`0028_aba_informativos.py`; os jornais em PDF, um modelo próprio com itens mistos na mesma grade, vieram em `0029_informativos_pdf.py`). Siga os mesmos pontos:
 
 1. **Quem tem a aba:** um campo booleano na `Sala` (como `aba_opera`) ou o `tipo` da sala (como a aba Colegas). Ligue na sala
    certa com uma migração de dados.

@@ -14,6 +14,8 @@ export type Overlay =
   /** Foto enviada por um ex-aluno: posição em perfil.fotos (Sala 06 · Colegas). */
   | { tipo: 'fotoPerfil'; indice: number }
   | { tipo: 'video'; id: number }
+  /** Jornal ou revista da aba Informativos aberto no leitor, na página (posição, a partir de 0). */
+  | { tipo: 'leitor'; id: number; pagina: number }
   | { tipo: 'checkin' };
 
 export interface EstadoTotem {

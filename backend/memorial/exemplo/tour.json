@@ -1415,5 +1415,25 @@
     "Encontro de ex-diretores nos 50 anos"
    ]
   ]
+ },
+ "publicacoes": {
+  "1": [
+   [
+    1995,
+    "Informativo de exemplo · Outubro",
+    4
+   ],
+   [
+    1998,
+    "Revista de exemplo",
+    3,
+    2
+   ],
+   [
+    2008,
+    "Informativo de exemplo · Novembro",
+    2
+   ]
+  ]
  }
 }
