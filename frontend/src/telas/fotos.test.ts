@@ -16,13 +16,13 @@ describe('contagem da aba Informativos (fotos e jornais na mesma grade)', () => 
   });
 
   it('jornais e fotos no cabeçalho do período', () => {
-    expect(contagem([jornal(1)])).toBe('1 publicação');
-    expect(contagem([jornal(1), jornal(2), foto(3)])).toBe('2 publicações · 1 foto');
+    expect(contagem([jornal(1)])).toBe('1 edição');
+    expect(contagem([jornal(1), jornal(2), foto(3)])).toBe('2 edições · 1 foto');
   });
 
   it('na lista de décadas, misturado vira "itens" (cabe ao lado do período)', () => {
     expect(contagemCurta([jornal(1), foto(2), foto(3)])).toBe('3 itens');
-    expect(contagemCurta([jornal(1), jornal(2)])).toBe('2 publicações');
+    expect(contagemCurta([jornal(1), jornal(2)])).toBe('2 edições');
     expect(contagemCurta([foto(1)])).toBe('1 foto');
   });
 });

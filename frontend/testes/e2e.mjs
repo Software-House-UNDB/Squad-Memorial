@@ -276,7 +276,7 @@ for (const [w, h] of TELAS) {
       await abrir(t, 'sala=1');
       await t.getByRole('tab', { name: 'Informativos' }).tap();
       await t.locator('.tt-per__lista button', { hasText: '1990 – 1999' }).tap();
-      await t.locator('.tt-galeria__cont', { hasText: '2 publicações · 1 foto' }).waitFor();
+      await t.locator('.tt-galeria__cont', { hasText: '2 edições · 1 foto' }).waitFor();
       confere((await t.locator('.tt-per__lista button.is-ativo small').innerText()) === '3 itens', 'contagem curta na década');
       // a foto do mesmo período continua abrindo ampliada, sem os jornais no meio
       await t.locator('.tt-galeria__grade .m-pol:not(.m-pub)').first().tap();

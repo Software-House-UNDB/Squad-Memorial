@@ -19,19 +19,19 @@ import type { Foto, Publicacao } from '../dados/tipos';
 /** Item da grade: uma foto ou, na aba Informativos, um jornal (com a capa no lugar da foto). */
 export type ItemGaleria = Foto & { publicacao?: Publicacao };
 
-/** Na lista de décadas, curto: "3 fotos", "2 publicações" ou, misturado, "5 itens". */
+/** Na lista de décadas, curto: "3 fotos", "2 edições" ou, misturado, "5 itens". */
 export function contagemCurta(itens: ItemGaleria[]) {
   const pubs = itens.filter((i) => i.publicacao).length;
   if (pubs && pubs < itens.length) return `${itens.length} itens`;
   return contagem(itens);
 }
 
-/** "3 fotos", "2 publicações" ou "2 publicações · 3 fotos". */
+/** "3 fotos", "2 edições" ou "2 edições · 3 fotos". */
 export function contagem(itens: ItemGaleria[]) {
   const pubs = itens.filter((i) => i.publicacao).length;
   const fotos = itens.length - pubs;
   const partes = [
-    pubs ? `${pubs} ${pubs === 1 ? 'publicação' : 'publicações'}` : '',
+    pubs ? `${pubs} ${pubs === 1 ? 'edição' : 'edições'}` : '',
     fotos || !pubs ? `${fotos} ${fotos === 1 ? 'foto' : 'fotos'}` : '',
   ];
   return partes.filter(Boolean).join(' · ');
