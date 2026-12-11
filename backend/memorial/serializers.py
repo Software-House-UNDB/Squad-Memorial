@@ -48,7 +48,8 @@ def montar_sala(s):
     return {
         "numero": s.numero, "slug": s.slug, "nome": s.nome, "titulo": s.titulo,
         "subtitulo": s.subtitulo, "cor": s.cor.upper(), "tipo": s.tipo,
-        # aba exclusiva Ópera (Sala de Artes), ao lado de Fotos
+        # abas próprias de fotos: Informativos (Sala 01, antes de Fotos) e Ópera (Sala de Artes, depois de Fotos)
+        "abaInformativos": s.aba_informativos,
         "abaOpera": s.aba_opera,
     }
 

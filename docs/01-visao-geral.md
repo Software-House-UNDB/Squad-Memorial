@@ -9,15 +9,15 @@ A **equipe do Memorial** cuida do conteúdo e aprova o que os visitantes enviam 
 
 | Sala | Nome | Título | Abas do totem |
 |---|---|---|---|
-| 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo, Fotos, Vídeos |
-| 02 | Diretores | Liderança e Legado | idem |
+| 01 | Fundação | Nossas Origens | Apresentação, Linha do tempo, **Informativos**, Fotos, Vídeos |
+| 02 | Diretores | Liderança e Legado | Apresentação, Linha do tempo, Fotos, Vídeos |
 | 03 | Educadores | Mestres de Gerações | idem |
 | 04 | Artes | Palco e Ateliê | idem **+ Ópera** (fotos exclusivas, por década) |
 | 05 | Esportes | Campeões | idem |
 | 06 | Alunos | Memórias vivas | idem **+ Colegas** (busca de ex-alunos e visitantes, e o perfil de cada um) |
 
 Nome, título, subtítulo e cor de cada sala se editam no painel. O tipo da sala (`conteudo` ou `fechamento`) decide se
-ela tem a aba Colegas; o campo `aba_opera` decide se ela tem a aba Ópera.
+ela tem a aba Colegas; o campo `aba_informativos` decide se ela tem a aba Informativos; o campo `aba_opera`, a aba Ópera.
 
 ### O que cada aba mostra
 
@@ -25,6 +25,8 @@ ela tem a aba Colegas; o campo `aba_opera` decide se ela tem a aba Ópera.
 - **Linha do tempo:** 7 pontos (um marco por ponto, com ano, etiqueta, título, resumo e foto).
 - **Fotos:** as fotos da sala agrupadas em períodos de 5 anos (na Sala 06, por década, incluindo as fotos aprovadas
   que ex-alunos e visitantes enviaram no check-in). Toque amplia a foto.
+- **Informativos** (só na Sala 01, antes de Fotos): o álbum de fundadores e diretores. Mesmo visual de Fotos,
+  sempre por década.
 - **Ópera** (só na Sala de Artes): igual a Fotos, sempre por década, com acabamento de galeria (moldura dupla vinho
   e dourada).
 - **Vídeos:** destaque, lista e player. **Hoje desligada** por uma chave do frontend

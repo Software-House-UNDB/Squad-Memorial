@@ -167,16 +167,21 @@ class Command(BaseCommand):
             for indice, (inicio, fim) in enumerate(blocos):
                 for ordem, (ano, legenda) in enumerate(fotos_do_periodo(dados, chave, indice, inicio, fim)):
                     fotos.append(Foto(sala=sala, ano=ano, legenda=legenda, credito=CREDITO, ordem=ordem, **comum))
-            # aba exclusiva Ópera (Sala de Artes): fotos próprias, por década
-            opera = dados.get("opera", {}).get(chave, []) if sala.aba_opera else []
-            for ordem, (ano, legenda) in enumerate(opera):
-                fotos.append(Foto(
-                    sala=sala, ano=ano, legenda=legenda, credito=CREDITO, ordem=ordem, colecao=Foto.Colecao.OPERA, **comum,
-                ))
+            # abas próprias, por década: Informativos (Sala 01) e Ópera (Sala de Artes)
+            extras = []
+            for colecao in (Foto.Colecao.INFORMATIVOS, Foto.Colecao.OPERA):
+                lista = dados.get(colecao, {}).get(chave, []) if sala.tem_aba(colecao) else []
+                for ordem, (ano, legenda) in enumerate(lista):
+                    fotos.append(Foto(
+                        sala=sala, ano=ano, legenda=legenda, credito=CREDITO, ordem=ordem, colecao=colecao, **comum,
+                    ))
+                if lista:
+                    extras.append(f"+{len(lista)} em {Foto.Colecao(colecao).label.split(' (')[0]}")
             Foto.objects.bulk_create(fotos)
-            extra = f" (+{len(opera)} na Ópera)" if opera else ""
+            n_extras = sum(1 for f in fotos if f.colecao != Foto.Colecao.FOTOS)
+            extra = f" ({', '.join(extras)})" if extras else ""
             self.stdout.write(
-                f"Sala {chave}: {len(r['dec'])} pontos na linha do tempo, {len(fotos) - len(opera)} fotos de exemplo{extra}."
+                f"Sala {chave}: {len(r['dec'])} pontos na linha do tempo, {len(fotos) - n_extras} fotos de exemplo{extra}."
             )
 
     def carregar_alunos(self, dados):

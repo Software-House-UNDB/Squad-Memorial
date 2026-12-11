@@ -1,6 +1,7 @@
 /**
  * As abas em pílula de cada espaço. A Sala 06 (tipo "fechamento") tem uma a mais: Colegas. Salas com
- * `abaOpera` (a de Artes) ganham a aba exclusiva Ópera, logo depois de Fotos, com acabamento de palco.
+ * `abaInformativos` (a Fundação) ganham a aba Informativos, logo antes de Fotos; salas com `abaOpera` (a de Artes),
+ * a aba exclusiva Ópera, logo depois de Fotos, com acabamento de galeria.
  */
 import { Icone } from '../componentes/Icone';
 import type { Sala } from '../dados/tipos';
@@ -19,18 +20,24 @@ const ABAS: DefAba[] = [
   { id: 'fotos', rotulo: 'Fotos', icone: 'image' },
   { id: 'videos', rotulo: 'Vídeos', icone: 'video' },
 ];
+const ABA_INFORMATIVOS: DefAba = { id: 'informativos', rotulo: 'Informativos', icone: 'board' };
 const ABA_OPERA: DefAba = { id: 'opera', rotulo: 'Ópera', icone: 'mask', classe: 'tt-aba--opera' };
 const ABA_COLEGAS: DefAba = { id: 'colegas', rotulo: 'Colegas', icone: 'users' };
 
 const temColegas = (sala: Sala) => sala.tipo === 'fechamento';
 const temOpera = (sala: Sala) => !!sala.abaOpera;
+const temInformativos = (sala: Sala) => !!sala.abaInformativos;
 
 /** Uma aba que a sala não tem (por exemplo "colegas" numa sala de conteúdo) volta para a Apresentação. */
 export const abaValida = (sala: Sala, aba: Aba): Aba =>
-  (aba === 'colegas' && !temColegas(sala)) || (aba === 'opera' && !temOpera(sala)) ? 'apresentacao' : aba;
+  (aba === 'colegas' && !temColegas(sala)) || (aba === 'opera' && !temOpera(sala)) ||
+  (aba === 'informativos' && !temInformativos(sala))
+    ? 'apresentacao'
+    : aba;
 
 function abasDa(sala: Sala): DefAba[] {
   const abas = [...ABAS];
+  if (temInformativos(sala)) abas.splice(abas.findIndex((a) => a.id === 'fotos'), 0, ABA_INFORMATIVOS);
   if (temOpera(sala)) abas.splice(abas.findIndex((a) => a.id === 'fotos') + 1, 0, ABA_OPERA);
   if (temColegas(sala)) abas.push(ABA_COLEGAS);
   return abas;

@@ -51,6 +51,7 @@ tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /o
 
 - Troque o caminho da pasta, `usuario@servidor`, o **ano** e a **legenda** (até 140 caracteres; entre aspas simples).
 - `--sala 4` é a Sala de Artes. `--aba opera` manda para a aba exclusiva Ópera (por década) em vez de Fotos.
+- `--sala 1 --aba informativos` manda para o álbum de fundadores e diretores (aba Informativos da Sala 01, por década).
 - `--simular` mostra o que seria importado sem gravar. `--credito "..."` preenche o crédito.
 - Use o **Prompt de Comando**, não o PowerShell 5 (o do Windows): ele corrompe dados binários num `|`. No PowerShell 7
   funciona igual. O `chcp 65001` faz os acentos da legenda chegarem certos.

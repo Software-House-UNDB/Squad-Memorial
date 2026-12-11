@@ -49,8 +49,14 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
     [dados.opera, config.anoInicial],
   );
   const decadaOpera = decadasOpera.find((p) => p.inicio === st.decadaOpera) ?? decadasOpera[0];
+  // aba Informativos (Sala 01): álbum de fundadores e diretores, por década, com o visual de Fotos
+  const decadasInformativos = useMemo(
+    () => periodosDasFotos(dados.informativos ?? [], config.anoInicial, new Date().getFullYear(), true),
+    [dados.informativos, config.anoInicial],
+  );
+  const decadaInformativos = decadasInformativos.find((p) => p.inicio === st.decadaInformativos) ?? decadasInformativos[0];
   // a foto ampliada percorre o período aberto da aba em que ela foi tocada
-  const periodoAberto = aba === 'opera' ? decadaOpera : periodo;
+  const periodoAberto = aba === 'opera' ? decadaOpera : aba === 'informativos' ? decadaInformativos : periodo;
   const videos = dados.videos;
   const videoDestaque = videos.find((v) => v.id === st.videoId) ?? videos.find((v) => v.destaque) ?? videos[0];
 
@@ -67,6 +73,7 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
   const dicas: Record<Aba, ReactNode> = {
     apresentacao: <><b>Toque em uma aba</b> para explorar este espaço</>,
     linha: <><b>Toque em um ano</b> para ver o que aconteceu</>,
+    informativos: <><b>Fundadores e diretores</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
     fotos: <><b>Toque em uma foto</b> para ampliar · escolha o período na lista {retrato ? 'acima' : 'à esquerda'}</>,
     opera: <><b>Ópera</b> · toque em uma foto para ampliar · escolha a década {retrato ? 'acima' : 'à esquerda'}</>,
     videos: VIDEOS_EM_CONSTRUCAO
@@ -88,7 +95,15 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
         icone={aba === 'opera' ? () => 'mask' : iconeDaFoto}
         aoMudar={(i) => mudar({ overlay: { tipo: 'foto', indice: i } })}
         // ao fechar, a grade rola até a última foto vista
-        aoFechar={() => mudar(aba === 'opera' ? { overlay: null, fotoAVistaOpera: indice } : { overlay: null, fotoAVista: indice })}
+        aoFechar={() =>
+          mudar(
+            aba === 'opera'
+              ? { overlay: null, fotoAVistaOpera: indice }
+              : aba === 'informativos'
+                ? { overlay: null, fotoAVistaInformativos: indice }
+                : { overlay: null, fotoAVista: indice },
+          )
+        }
       />
     );
   } else if (ov?.tipo === 'fotoPerfil' && noPerfil && aluno.perfil?.fotos.length) {
@@ -143,6 +158,19 @@ export function SalaConteudo({ estado: st, mudar, dados }: PropsSala & { dados: 
           fotoAVista={st.fotoAVista}
           icone={iconeDaFoto}
           aoPeriodo={(inicio) => mudar({ periodo: inicio, fotoAVista: 0 })}
+          aoAbrir={(indice) => mudar({ overlay: { tipo: 'foto', indice } })}
+        />
+      )}
+      {aba === 'informativos' && (
+        <Fotos
+          nome="Informativos"
+          vazio="O álbum de fundadores e diretores está sendo preparado."
+          porDecada
+          periodos={decadasInformativos}
+          periodo={decadaInformativos}
+          fotoAVista={st.fotoAVistaInformativos}
+          icone={iconeDaFoto}
+          aoPeriodo={(inicio) => mudar({ decadaInformativos: inicio, fotoAVistaInformativos: 0 })}
           aoAbrir={(indice) => mudar({ overlay: { tipo: 'foto', indice } })}
         />
       )}

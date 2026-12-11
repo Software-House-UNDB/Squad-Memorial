@@ -99,7 +99,7 @@ A API pública **não importa** o painel, e `models` não importa nenhuma das ca
 | `carregar_textos` | grava a apresentação e a linha do tempo padrão de cada sala, **só onde está vazio** (roda a cada subida) |
 | `carregar_exemplo [--remover \| --limpar]` | conteúdo de exemplo (fotos sem imagem, vídeos curtos, ex-alunos e visitantes fictícios, fotos da Ópera), marcado como `demonstrativo` |
 | `importar_ata <arquivo.xlsx \| -> [--simular] [--remover] [--relatorio x.csv]` | importa as ATAs da escola para a Sala 06 |
-| `importar_fotos <pasta \| -> --sala N --ano A --legenda "..." [--aba opera] [--simular]` | fotos de uma pasta (ou de um .tar/.zip pela entrada padrão) numa sala, com o mesmo ano e legenda |
+| `importar_fotos <pasta \| -> --sala N --ano A --legenda "..." [--aba informativos \| opera] [--simular]` | fotos de uma pasta (ou de um .tar/.zip pela entrada padrão) numa sala, com o mesmo ano e legenda |
 | `criar_operador <usuario> [--email] [--nome]` | cria ou atualiza um usuário Operador (pede a senha) |
 | `testar_email [destinatario]` | manda um e-mail de teste (padrão: `MEMORIAL_EMAIL_AVISOS`) e mostra o erro do SMTP se falhar |
 
@@ -127,7 +127,7 @@ costumam importar para quem desenvolve:
 
 - **Nomes em português**, como o domínio (`Aluno`, `montar_sala`, `alunos_visiveis`).
 - **Regras perto do dado:** o que vale para todo lugar fica no modelo (`Aluno.save()` normaliza nome e turma; `Foto.clean()`
-  só aceita Ópera em sala com a aba).
+  só aceita Informativos e Ópera em sala com a aba).
 - **A API nunca devolve e-mail.** Há teste que varre todas as respostas.
 - **Respostas da API em camelCase** (como o frontend usa), montadas à mão em `serializers.py` (não há `ModelSerializer`
   para saída: o formato é o contrato com `frontend/src/dados/tipos.ts`).

@@ -21,6 +21,8 @@ export interface Sala {
   /** Cor da sala em hexadecimal (#RRGGBB). */
   cor: string;
   tipo: TipoSala;
+  /** Aba Informativos antes de Fotos: álbum de fundadores e diretores (Sala 01). Ausente em servidores antigos. */
+  abaInformativos?: boolean;
   /** Aba exclusiva Ópera ao lado de Fotos (Sala de Artes). Ausente em servidores antigos. */
   abaOpera?: boolean;
 }
@@ -107,6 +109,8 @@ export interface RespostaSala {
   /** Algum item desta sala é conteúdo de exemplo (o frontend não mostra mais o selo no rodapé; o campo segue na API). */
   demonstrativo: boolean;
   fotos: Foto[];
+  /** Álbum da aba Informativos (só com `sala.abaInformativos`); fica fora de `fotos`. */
+  informativos?: Foto[];
   /** Coleção da aba exclusiva Ópera (só com `sala.abaOpera`); fica fora de `fotos`. */
   opera?: Foto[];
   videos: Video[];

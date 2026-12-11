@@ -101,7 +101,7 @@ class SalaForm(forms.ModelForm):
     )
     aba_das_fotos = forms.ChoiceField(
         required=False, label="Aba das fotos", choices=Foto.Colecao.choices, initial=Foto.Colecao.FOTOS,
-        help_text="Ópera só nas salas com a aba Ópera ligada.",
+        help_text="Informativos e Ópera só nas salas com essa aba ligada.",
     )
 
     class Meta:
@@ -112,8 +112,11 @@ class SalaForm(forms.ModelForm):
         dados = super().clean()
         if dados.get("enviar_fotos") and not dados.get("ano_das_fotos"):
             self.add_error("ano_das_fotos", "Informe o ano das fotos enviadas.")
-        if dados.get("aba_das_fotos") == Foto.Colecao.OPERA and not dados.get("aba_opera"):
-            self.add_error("aba_das_fotos", "Ligue \"aba Ópera\" nesta sala para enviar fotos para a Ópera.")
+        colecao = dados.get("aba_das_fotos")
+        campo = Foto.CAMPO_DA_ABA.get(colecao)
+        if campo and not dados.get(campo):
+            aba = Foto.Colecao(colecao).label.split(" (")[0]
+            self.add_error("aba_das_fotos", f"Ligue \"aba {aba}\" nesta sala para enviar fotos para {aba}.")
         return dados
 
 
@@ -156,7 +159,10 @@ class SalaAdmin(admin.ModelAdmin):
     list_display_links = ["numero", "nome"]
     readonly_fields = ["endereco_totem"]
     fieldsets = [
-        (None, {"fields": ["numero", "slug", "nome", "titulo", "subtitulo", "cor", "tipo", "ativa", "aba_opera", "endereco_totem"]}),
+        (None, {"fields": [
+            "numero", "slug", "nome", "titulo", "subtitulo", "cor", "tipo", "ativa", "aba_informativos", "aba_opera",
+            "endereco_totem",
+        ]}),
         ("Fotos", {"fields": ["enviar_fotos", "ano_das_fotos", "aba_das_fotos"]}),
     ]
 
@@ -196,7 +202,7 @@ class SalaAdmin(admin.ModelAdmin):
         for i, arq in enumerate(arquivos, start=1):
             Foto.objects.create(sala=sala, imagem=arq, ano=ano, ordem=base + i, legenda=f"Foto de {ano}", colecao=colecao)
         if arquivos:
-            aba = "Ópera" if colecao == Foto.Colecao.OPERA else "Fotos"
+            aba = Foto.Colecao(colecao).label.split(" (")[0]
             messages.success(request, f"{len(arquivos)} foto(s) de {ano} adicionada(s) em {aba}. Revise as legendas em Fotos.")
 
 

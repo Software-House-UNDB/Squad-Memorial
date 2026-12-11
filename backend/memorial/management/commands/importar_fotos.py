@@ -9,7 +9,7 @@ servidor antes. Do Windows (Prompt de Comando), com a pasta no próprio computad
 
 No servidor (pasta já lá): ... importar_fotos /caminho/no/container --sala 4 --ano 1985 --legenda "..."
 
-Opções: --aba opera (aba exclusiva Ópera, só em sala com a aba ligada), --credito, --simular (confere sem gravar).
+Opções: --aba informativos | opera (abas próprias, só em sala com a aba ligada), --credito, --simular (confere sem gravar).
 Cada foto vira um registro de Foto: o sistema gera a versão de exibição e a miniatura, corrige a rotação e tira
 os metadados (EXIF), como no envio pelo painel. Arquivos que não são imagem são ignorados e listados no fim.
 """
@@ -86,7 +86,10 @@ class Command(BaseCommand):
         parser.add_argument("--sala", type=int, required=True, help="Número da sala (1 a 6). Artes é a 4.")
         parser.add_argument("--ano", type=int, required=True, help="Ano de todas as fotos (define o período no totem).")
         parser.add_argument("--legenda", required=True, help="Legenda de todas as fotos (até 140 caracteres).")
-        parser.add_argument("--aba", choices=["fotos", "opera"], default="fotos", help="fotos (padrão) ou opera.")
+        parser.add_argument(
+            "--aba", choices=Foto.Colecao.values, default=Foto.Colecao.FOTOS,
+            help="fotos (padrão), informativos (Sala 01) ou opera (Sala de Artes).",
+        )
         parser.add_argument("--credito", default="", help="Crédito/fonte (opcional).")
         parser.add_argument("--simular", action="store_true", help="Confere tudo e mostra o que faria, sem gravar.")
 
@@ -102,10 +105,11 @@ class Command(BaseCommand):
             raise CommandError(f"A legenda tem {len(legenda)} caracteres; o máximo é 140.")
         if not ANO_MINIMO <= ano <= ano_atual():
             raise CommandError(f"O ano precisa estar entre {ANO_MINIMO} e {ano_atual()}.")
-        if aba == Foto.Colecao.OPERA and not s.aba_opera:
-            raise CommandError(f'{s} não tem a aba Ópera. Ligue "aba Ópera" na sala ou use --aba fotos.')
+        nome_aba = Foto.Colecao(aba).label.split(" (")[0]
+        if not s.tem_aba(aba):
+            raise CommandError(f'{s} não tem a aba {nome_aba}. Ligue "aba {nome_aba}" na sala ou use --aba fotos.')
 
-        destino = f"{s} › {'Ópera' if aba == Foto.Colecao.OPERA else 'Fotos'}"
+        destino = f"{s} › {nome_aba}"
         self.stdout.write(f"{destino}, ano {ano}, legenda \"{legenda}\".")
         arquivos = ler_entrada(sys.stdin.buffer) if origem == "-" else ler_pasta(origem)
         ordem = (Foto.objects.filter(sala=s).aggregate(m=Max("ordem"))["m"] or 0) + 1

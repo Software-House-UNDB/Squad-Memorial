@@ -74,7 +74,7 @@ overlays fechados, busca limpa). Vídeo tocando não dispara o aviso. A foto amp
 
 - **Foto:** `Foto.save()` gera `exibicao` (lado maior 2560 px) e `miniatura` (480 px), JPEG, rotação corrigida e EXIF
   removido (`media.gerar_versao_imagem`). A **Sala** permite enviar várias fotos de uma vez com o mesmo ano e a mesma
-  aba (Fotos ou Ópera).
+  aba (Fotos, Informativos ou Ópera).
 - **Vídeo:** depois de gravado, `signals.video_processar` lê duração e codec (ffprobe) e gera a capa (ffmpeg) se não houver.
 - Trocar ou apagar apaga os arquivos antigos do disco.
 

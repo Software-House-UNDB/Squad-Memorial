@@ -15,8 +15,12 @@ import type { Foto } from '../dados/tipos';
 interface Props {
   /** Sala 06: os blocos são décadas (o rótulo da lista muda). */
   porDecada?: boolean;
-  /** Aba exclusiva Ópera: por década, com o acabamento de palco. */
+  /** Aba exclusiva Ópera: por década, com o acabamento de galeria. */
   variante?: 'opera';
+  /** Nome da aba (rótulo de acessibilidade da grade). Padrão: Fotos. */
+  nome?: string;
+  /** Texto quando não há nenhuma foto. */
+  vazio?: string;
   periodos: Periodo[];
   periodo: Periodo | undefined;
   /** Foto (posição no período) que deve estar à vista: a última ampliada, ao voltar do overlay. */
@@ -51,7 +55,10 @@ function medir(grade: HTMLElement): Medidas & { altura: number } {
   return { colunas, linhas, passo: altura + gap, altura };
 }
 
-export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir, porDecada = false, variante }: Props) {
+export function Fotos({
+  periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir, porDecada = false, variante, nome = 'Fotos',
+  vazio = 'Esta sala ainda não tem fotos.',
+}: Props) {
   const opera = variante === 'opera';
   const nomePeriodos = porDecada || opera ? 'Décadas' : 'Períodos de 5 anos';
   const lista = useRef<HTMLDivElement>(null);
@@ -112,7 +119,7 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
         <p className="serif">As fotos da Ópera estão sendo preparadas.</p>
       </div>
     ) : (
-      <p className="tt-vazio entra">Esta sala ainda não tem fotos.</p>
+      <p className="tt-vazio entra">{vazio}</p>
     );
   }
 
@@ -150,7 +157,7 @@ export function Fotos({ periodos, periodo, fotoAVista, icone, aoPeriodo, aoAbrir
         </div>
       </nav>
 
-      <section className="tt-galeria" aria-label={`${opera ? 'Ópera' : 'Fotos'} de ${periodo.rotulo}`}>
+      <section className="tt-galeria" aria-label={`${opera ? 'Ópera' : nome} de ${periodo.rotulo}`}>
         <header className="tt-galeria__cab">
           {opera && <span className="tt-opera__selo">Ópera · Coleção exclusiva</span>}
           <h2 className="serif num">{periodo.rotulo}</h2>

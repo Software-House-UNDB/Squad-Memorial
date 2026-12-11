@@ -110,8 +110,8 @@ for (const [w, h] of TELAS) {
       confere((await p.locator('.tt-cab__n').innerText()) === `Sala 0${n} de 06`, 'percurso errado');
       confere((await p.locator('.tt-cab__sala b').innerText()) === NOMES[n - 1], 'nome da sala errado');
       confere((await p.getByRole('tab', { name: /Apresentação/ }).getAttribute('aria-selected')) === 'true', 'deveria abrir na Apresentação');
-      // Sala 06 tem Colegas; a de Artes (4) tem a aba exclusiva Ópera
-      confere((await p.getByRole('tab').count()) === (n === 6 || n === 4 ? 5 : 4), `sala ${n}: número de abas`);
+      // Sala 06 tem Colegas; a de Artes (4), a aba exclusiva Ópera; a Fundação (1), Informativos
+      confere((await p.getByRole('tab').count()) === ([1, 4, 6].includes(n) ? 5 : 4), `sala ${n}: número de abas`);
       await foto(`sala${n}`);
     });
   }
@@ -233,10 +233,39 @@ for (const [w, h] of TELAS) {
     await p.goBack();
     await p.goBack();
     confere(p.url().startsWith(BASE), `saiu do app: ${p.url()}`);
-    confere((await p.locator('.tt-cab__n').innerText()) === 'Sala 03 de 06', 'perdeu a sala');
+    // espera a tela assentar depois do último Voltar (ler na hora às vezes pegava a troca no meio)
+    const ficou = await p.locator('.tt-cab__n', { hasText: 'Sala 03 de 06' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    confere(ficou, 'perdeu a sala');
   });
 
   // ---------------------------------------------------------------- Sala 06 · aba Colegas
+  await verificar('Sala 01: aba Informativos (fundadores e diretores) antes de Fotos, por década', async () => {
+    await abrir(p, 'sala=2');
+    confere((await p.getByRole('tab', { name: 'Informativos' }).count()) === 0, 'Informativos é só da Sala 01');
+    await abrir(p, 'sala=1');
+    const abas = await p.locator('.tt-abas [role=tab]').allInnerTexts();
+    confere(abas.map((a) => a.trim()).join('|') === 'Apresentação|Linha do tempo|Informativos|Fotos|Vídeos', `abas: ${abas}`);
+    await p.getByRole('tab', { name: 'Informativos' }).click();
+    await p.locator('.tt-galeria[aria-label^="Informativos de"]').waitFor();
+    confere((await p.locator('.tt-per__rot').innerText()) === 'DÉCADAS', 'Informativos é por década');
+    confere((await p.locator('.tt-fotos--opera').count()) === 0, 'Informativos usa o visual de Fotos');
+    const rotulos = await p.locator('.tt-per__lista button .num:not(small)').allInnerTexts();
+    confere(rotulos[0] === '1958 – 1969' && rotulos.slice(1).every((r) => r.slice(3, 4) === '0'), `décadas: ${rotulos}`);
+    confere((await p.locator('.tt-rod__dica').innerText()).includes('Fundadores e diretores'), 'dica do rodapé');
+    await p.locator('.tt-per__lista button', { hasText: '1970 – 1979' }).click();
+    await p.locator('.tt-galeria__grade .m-pol', { hasText: 'Posse da segunda diretoria' }).click();
+    await p.locator('.m-ov__leg', { hasText: 'Posse da segunda diretoria' }).waitFor();
+    await p.locator('.m-ov__fechar').click();
+    await p.locator('.m-ov').waitFor({ state: 'detached' });
+    await p.screenshot({ path: `${CAPTURAS}${w}-informativos.png` });
+    // o álbum não aparece em Fotos (que continua em 5 anos)
+    await p.getByRole('tab', { name: 'Fotos', exact: true }).click();
+    await p.locator('.tt-galeria[aria-label^="Fotos de"]').waitFor();
+    confere((await p.locator('.tt-per__rot').innerText()) === 'PERÍODOS DE 5 ANOS', 'Fotos continua em 5 anos');
+    const api = await p.evaluate(async () => (await (await fetch('/api/memorial/sala/1/')).json()));
+    confere(!api.fotos.some((f) => /fundadores na inauguração/.test(f.legenda)) && api.informativos.length === 8, 'álbum separado de Fotos');
+  });
+
   await verificar('Sala de Artes: aba exclusiva Ópera, por década, ao lado de Fotos', async () => {
     await abrir(p, 'sala=1');
     confere((await p.getByRole('tab', { name: 'Ópera' }).count()) === 0, 'a Ópera é só da Sala de Artes');

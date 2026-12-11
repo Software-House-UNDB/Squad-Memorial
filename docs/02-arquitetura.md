@@ -71,7 +71,7 @@ sequenceDiagram
   participant API as Django /api/memorial
   T->>T: abre com a última cópia (localStorage)
   T->>API: GET sala/N/
-  API-->>T: versao, config, sala, apresentacao, decadas, fotos, opera, videos
+  API-->>T: versao, config, sala, apresentacao, decadas, fotos, informativos, opera, videos
   T->>T: guarda a cópia
   loop a cada segundos_atualizacao (padrão 300 s)
     T->>API: GET versao/?sala=N
