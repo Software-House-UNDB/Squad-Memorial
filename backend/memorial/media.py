@@ -231,3 +231,58 @@ def ler_nome_do_pdf(nome):
             continue
         partes.append(MESES.get(parte.lower()[:3], parte) if len(parte) == 3 else parte)
     return ano, " · ".join(partes)[:80]
+
+
+# ---------------------------------------------------------------- fotos: ano e legenda pelo nome do arquivo
+# Para pastas como "álbuns FUNDADORES", em que cada foto tem o próprio ano e assunto no nome:
+# "DIRETORA ELIZABETH 1988.jpg" → (1988, "Diretora Elizabeth").
+
+SIGLAS = {"CEE", "DB", "UFMA", "JEMS", "SBPC", "UNDB", "MA", "CRAS", "ONU"}
+CONECTIVOS = {"a", "o", "as", "os", "de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas", "com", "para", "por"}
+_ROMANO = re.compile(r"^[IVXLC]+$")
+_ANO = re.compile(r"(?<!\d)((?:19|20)\d\d)(?!\d)")
+
+
+def _palavra(p, primeira):
+    """Caixa de título só onde o nome veio em CAIXA ALTA ou com erro de Shift ("MAria"); siglas e romanos ficam."""
+    letras = "".join(c for c in p if c.isalpha())
+    if not letras:
+        return p
+    if letras.upper() in SIGLAS or (_ROMANO.match(letras) and len(letras) <= 4 and letras.isupper()):
+        return p.upper()
+    shift = len(letras) > 2 and letras[:2].isupper() and letras[2:].islower()
+    if not (letras.isupper() or shift):
+        return p
+    p = p.lower()
+    if not primeira and p in CONECTIVOS:
+        return p
+    return p[:1].upper() + p[1:]
+
+
+def ler_nome_da_foto(nome):
+    """Ano (ou None) e legenda a partir do nome do arquivo de uma foto.
+
+    Tira a extensão, o ano, datas e horas de exportação do celular ("em 6 de ago. de 2026, 09_36_11"),
+    numeração de cópia ("-1", "(7)", " 2") e acerta a caixa: "1993 II ECONTRO NORTE NORDESTE-1.jpg" →
+    (1993, "II Econtro Norte Nordeste").
+    """
+    base = Path(nome).stem
+    base = re.sub(r"\s+em\s+\d{1,2}\s+de\s+\w+\.?\s+de\s+\d{4},?\s*\d\d_\d\d_\d\d", " ", base)
+    m = _ANO.search(base)
+    ano = int(m.group(1)) if m else None
+    if m:
+        base = base[: m.start()] + " " + base[m.end():]
+    base = re.sub(r"^\s*\d{1,2}[_./-]\d{1,2}[_./-]?\s+", " ", base)  # "08_04_" de "08_04_1987 ..."
+    base = re.sub(r"[_]+", " ", base)
+    for _ in range(3):  # sobras no fim: "-1", "(7)", "-02", " 2", "CEE4"
+        base = re.sub(r"\s*\(\d{1,3}\)\s*$|\s*[-–]\s*\d{1,3}\s*$|\s+\d{1,2}\s*$|(?<=[A-Z])\d{1,2}\s*$", "", base)
+    base = re.sub(r"\s+", " ", base).strip(" .,-–")
+    palavras = base.split(" ")
+    legenda = " ".join(_palavra(p, i == 0) for i, p in enumerate(palavras))
+    return ano, legenda[:140]
+
+
+def imagens_do_pdf(dados):
+    """As páginas de um PDF de foto escaneada, cada uma como JPEG (lado maior PAGINA_LADO)."""
+    for leitura, _miniatura, _w, _h in paginas_do_pdf(ContentFile(dados, name="foto.pdf")):
+        yield leitura.read()

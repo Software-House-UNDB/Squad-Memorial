@@ -31,7 +31,7 @@ from django.utils import timezone
 from PIL import Image
 
 from .administracao import _celula
-from .media import ler_nome_do_pdf
+from .media import ler_nome_da_foto, ler_nome_do_pdf
 from .models import (
     Acontecimento,
     Aluno,
@@ -2177,6 +2177,79 @@ class PublicacaoTests(Base):
         pubs = {(p.ano, p.titulo, p.total_paginas) for p in Publicacao.objects.filter(sala=s)}
         self.assertEqual(pubs, {(1995, "Dom Bosco In · Outubro", 2), (2009, "Dom Bosco In · Novembro", 1), (1990, "Sem ano", 1)})
         self.assertEqual(self.client.get("/administracao/gerir/informativos/").status_code, 200)
+
+
+class ImportarFotosPeloNomeTests(Base):
+    """importar_fotos --pelo-nome: cada foto com o ano e a legenda do próprio nome (álbum dos fundadores)."""
+
+    pacote = ImportarFotosTests.pacote
+    importar = ImportarFotosTests.importar
+
+    def test_ano_e_legenda_de_cada_arquivo_e_pdf_vira_fotos(self):
+        dados = self.pacote({
+            "./DIRETORA ELIZABETH 1988.jpg": png(formato="JPEG").read(),
+            "./._DIRETORA ELIZABETH 1988.jpg": b"\0" * 4096,
+            "./NOMEAÇÃO DA RUA LUIZ PINHO RODRIGUES 1997-02.jpg": png().read(),
+            "./MARIA IZABEL Formatura em FIlosofia 1956.pdf": pdf(1).read(),
+            "./LUIZ CARTEIRA DE XADREZ 1970.pdf": pdf(2).read(),
+            "./JEMS Troféus.jpg": png().read(),
+            "./LUIZ formatura 1946.docx": b"PK docx",
+        })
+        saida = self.importar(dados, sala=2, pelo_nome=True)
+        fotos = list(Foto.objects.filter(sala__numero=2, legenda__in=[
+            "Diretora Elizabeth", "Nomeação da Rua Luiz Pinho Rodrigues", "Maria Izabel Formatura em Filosofia",
+            "Luiz Carteira de Xadrez (página 1)", "Luiz Carteira de Xadrez (página 2)",
+        ]).order_by("ano", "legenda").values_list("ano", "legenda"))
+        self.assertEqual(fotos, [
+            (1956, "Maria Izabel Formatura em Filosofia"), (1970, "Luiz Carteira de Xadrez (página 1)"),
+            (1970, "Luiz Carteira de Xadrez (página 2)"), (1988, "Diretora Elizabeth"),
+            (1997, "Nomeação da Rua Luiz Pinho Rodrigues"),
+        ])
+        self.assertIn("JEMS Troféus.jpg (sem ano no nome: use --ano)", saida)
+        self.assertIn("LUIZ formatura 1946.docx (não é imagem)", saida)
+        self.assertIn("5 foto(s) adicionada(s)", saida)
+        self.assertNotIn("._DIRETORA", saida)
+        # com --ano, as sem ano no nome entram com ele
+        self.importar(self.pacote({"./JEMS Troféus.jpg": png().read()}), sala=2, pelo_nome=True, ano=1980)
+        self.assertTrue(Foto.objects.filter(sala__numero=2, ano=1980, legenda="JEMS Troféus").exists())
+
+    def test_simular_mostra_ano_e_legenda(self):
+        saida = self.importar(
+            self.pacote({"./08_04_1987 XXI Congresso Nacional-1.jpg": png().read()}), sala=2, pelo_nome=True, simular=True,
+        )
+        self.assertIn("→  1987 · XXI Congresso Nacional", saida)
+        self.assertIn("Simulação: 1 foto(s)", saida)
+
+    def test_sem_pelo_nome_continua_exigindo_ano_e_legenda(self):
+        with self.assertRaisesMessage(CommandError, "Informe --ano e --legenda"):
+            self.importar(self.pacote({"./a.jpg": png().read()}), sala=2, ano=1990)
+
+    def test_legendas_pelo_nome(self):
+        casos = {
+            "DIRETORA CERES 1988 em 6 de ago. de 2026, 09_36_11-1.jpg": (1988, "Diretora Ceres"),
+            "MAria Izabel, Ceres e ELIZABETH DB RUNNER(7).jpg": (None, "Maria Izabel, Ceres e Elizabeth DB Runner"),
+            "1993 II ECONTRO NORTE NORDESTE DOS ESTABELECIMENTOS-1.jpg": (1993, "II Econtro Norte Nordeste dos Estabelecimentos"),
+            "MARIA IZABEL MEDALHA CEE4.jpg": (None, "Maria Izabel Medalha CEE"),
+            "LUIZ DIRETOR DA FACULDADE DE ODONTOLOGIA DA UFMA.jpg": (None, "Luiz Diretor da Faculdade de Odontologia da UFMA"),
+            "Construção prédio dom bosco-1.jpg": (None, "Construção prédio dom bosco"),
+            "Digitalizado_20261019-1221-1.jpg": (None, "Digitalizado 20261019-1221"),
+        }
+        for nome, esperado in casos.items():
+            self.assertEqual(ler_nome_da_foto(nome), esperado, nome)
+
+    def test_pasta_sem_permissao_avisa(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "fotos"
+            pasta.mkdir()
+            (pasta / "a 1990.jpg").write_bytes(png().read())
+            pasta.chmod(0)
+            try:
+                if os.access(pasta, os.R_OK):  # rodando como root o chmod não impede a leitura
+                    self.skipTest("root lê qualquer pasta")
+                with self.assertRaisesMessage(CommandError, "Sem permissão para ler"):
+                    call_command("importar_fotos", str(pasta), sala=2, pelo_nome=True, stdout=StringIO())
+            finally:
+                pasta.chmod(0o755)
 
 
 class ImportarInformativosTests(Base):

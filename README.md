@@ -120,7 +120,7 @@ chcp 65001
 tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_fotos - --sala 4 --ano 1985 --legenda 'Festival de música no auditório'"
 ```
 
-`--aba opera` manda para a aba Ópera (Sala 04) e `--aba informativos` para a aba Informativos (Sala 01, com `--sala 1`); `--simular` confere sem gravar. Detalhes em [`docs/08-operacao.md`](docs/08-operacao.md).
+`--aba opera` manda para a aba Ópera (Sala 04) e `--aba informativos` para a aba Informativos (Sala 01, com `--sala 1`); `--simular` confere sem gravar. Quando cada foto tem o próprio ano e assunto no nome do arquivo (um álbum), use `--pelo-nome` no lugar de `--ano`/`--legenda`: "DIRETORA ELIZABETH 1988.jpg" vira 1988, "Diretora Elizabeth"; `--ano` passa a valer só para as fotos sem ano no nome. PDFs de foto escaneada entram com uma foto por página. Detalhes em [`docs/08-operacao.md`](docs/08-operacao.md).
 
 **Jornais e revistas em PDF** (aba Informativos da Sala 01): `importar_informativos` põe uma pasta de PDFs de uma vez. O
 ano e o título saem do nome do arquivo (`1995 Dom Bosco In_Out_.pdf` vira 1995, "Dom Bosco In · Outubro"), e cada página

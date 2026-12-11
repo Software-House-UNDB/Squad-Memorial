@@ -54,9 +54,15 @@ tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /o
 - `--sala 4` é a Sala de Artes. `--aba opera` manda para a aba exclusiva Ópera (por década) em vez de Fotos.
 - `--sala 1 --aba informativos` manda para o álbum de fundadores e diretores (aba Informativos da Sala 01, por década).
 - `--simular` mostra o que seria importado sem gravar. `--credito "..."` preenche o crédito.
+- **Álbum com ano e assunto em cada arquivo** (ex.: "álbuns FUNDADORES"): troque `--ano`/`--legenda` por `--pelo-nome`.
+  "DIRETORA ELIZABETH 1988.jpg" vira 1988, "Diretora Elizabeth"; "08_04_1987 XXI Congresso...-1.jpg" vira 1987,
+  "XXI Congresso..."; a caixa alta vira caixa de título (siglas como CEE, UFMA e JEMS ficam) e sobras como "-1", "(7)"
+  e a data de exportação do celular saem. Sem `--ano`, as fotos sem ano no nome são puladas e listadas (bom para o
+  `--simular`). Importe **uma vez só**, já com `--ano A` para elas: o comando de fotos não detecta repetidas, então
+  rodar de novo duplica. Revise legendas e anos depois no painel, em **Fotos**.
 - Use o **Prompt de Comando**, não o PowerShell 5 (o do Windows): ele corrompe dados binários num `|`. No PowerShell 7
   funciona igual. O `chcp 65001` faz os acentos da legenda chegarem certos.
-- Aceita JPG, PNG, WEBP, HEIC, TIFF, BMP e GIF (até 60 MB cada), inclusive em subpastas. Outros arquivos e imagens
+- Aceita JPG, PNG, WEBP, HEIC, TIFF, BMP e GIF (até 60 MB cada), inclusive em subpastas, e PDF de foto escaneada (uma foto por página; com mais de uma página, a legenda ganha "(página N)"). Outros arquivos e imagens
   corrompidas são ignorados e listados no fim. Cada foto ganha a versão de exibição e a miniatura, com a rotação
   corrigida e sem metadados, como no painel.
 - As fotos entram publicadas, na ordem do nome do arquivo. Os totens mostram na próxima atualização (até 5 min). Para
