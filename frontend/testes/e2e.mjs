@@ -284,7 +284,7 @@ for (const [w, h] of TELAS) {
       await t.locator('.m-ov__fechar').tap();
       await t.locator('.m-ov').waitFor({ state: 'detached' });
 
-      await t.locator('.m-pub', { hasText: 'Informativo de exemplo · Outubro' }).tap();
+      await t.getByRole('button', { name: /^Ler Informativo de exemplo · Outubro/ }).tap();
       const info = t.locator('.m-leitor__info small');
       await info.filter({ hasText: 'PÁGINA 1 DE 4' }).waitFor();
       confere((await t.locator('.m-leitor__folha').count()) === 1, 'a capa abre sozinha');
