@@ -99,7 +99,7 @@ A API pública **não importa** o painel, e `models` não importa nenhuma das ca
 | `carregar_textos` | grava a apresentação e a linha do tempo padrão de cada sala, **só onde está vazio** (roda a cada subida) |
 | `carregar_exemplo [--remover \| --limpar]` | conteúdo de exemplo (fotos sem imagem, vídeos curtos, ex-alunos e visitantes fictícios, fotos da Ópera), marcado como `demonstrativo` |
 | `importar_ata <arquivo.xlsx \| -> [--simular] [--remover] [--relatorio x.csv]` | importa as ATAs da escola para a Sala 06 |
-| `importar_fotos <pasta \| -> --sala N --ano A --legenda "..." [--aba informativos \| opera] [--simular]` | fotos de uma pasta (ou de um .tar/.zip pela entrada padrão) numa sala, com o mesmo ano e legenda |
+| `importar_fotos <pasta \| -> --sala N (--ano A --legenda "..." \| --pelo-nome [--ano A]) [--aba informativos \| opera] [--simular]` | fotos de uma pasta (ou de um .tar/.zip pela entrada padrão) numa sala, com o mesmo ano e legenda |
 | `importar_informativos <pasta \| -> [--sala 1] [--ano A] [--simular]` | jornais e revistas em PDF na aba Informativos; ano e título pelo nome do arquivo; pula os que já existem |
 | `criar_operador <usuario> [--email] [--nome]` | cria ou atualiza um usuário Operador (pede a senha) |
 | `testar_email [destinatario]` | manda um e-mail de teste (padrão: `MEMORIAL_EMAIL_AVISOS`) e mostra o erro do SMTP se falhar |
