@@ -1,6 +1,6 @@
 /**
  * Regras puras, usadas pelas telas e pelo conjunto de demonstração (o backend aplica as mesmas):
- * busca sem acento, realce do trecho encontrado, períodos de 5 anos e chips de década.
+ * busca sem acento, realce do trecho encontrado, blocos de 10 anos das fotos e chips de década.
  */
 import type { Apresentacao, Foto, RespostaSala } from './tipos';
 
@@ -116,8 +116,11 @@ export interface Periodo<T extends { id: number; ano: number } = Foto> {
   fotos: T[];
 }
 
+/** Tamanho dos blocos da aba Fotos: os mesmos do acervo da escola (Bloco 1 = 1958–1967, Bloco 2 = 1968–1977…). */
+const ANOS_POR_BLOCO = 10;
+
 /**
- * Agrupa as fotos em blocos de 5 anos a partir do ano inicial (1958 – 1962, 1963 – 1967, …),
+ * Agrupa as fotos em blocos de 10 anos a partir do ano inicial (1958 – 1967, 1968 – 1977, …),
  * com o último bloco terminando no ano atual. Só voltam os blocos que têm foto.
  * Com `porDecada` (Sala 06), os blocos são as mesmas décadas dos chips da busca (1958 – 1969, 1970 – 1979, …).
  */
@@ -132,8 +135,9 @@ export function periodosDasFotos<T extends { id: number; ano: number } = Foto>(
     if (faixas?.length) {
       return faixas.find(([, fim]) => ano <= fim) ?? faixas[faixas.length - 1];
     }
-    const inicio = anoInicial + Math.floor((ano - anoInicial) / 5) * 5;
-    return [inicio, inicio + 4 > anoAtual && inicio <= anoAtual ? anoAtual : inicio + 4];
+    const inicio = anoInicial + Math.floor((ano - anoInicial) / ANOS_POR_BLOCO) * ANOS_POR_BLOCO;
+    const fim = inicio + ANOS_POR_BLOCO - 1;
+    return [inicio, fim > anoAtual && inicio <= anoAtual ? anoAtual : fim];
   };
   const blocos = new Map<number, { fim: number; fotos: T[] }>();
   for (const f of fotos) {

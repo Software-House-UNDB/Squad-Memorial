@@ -2252,6 +2252,86 @@ class ImportarFotosPeloNomeTests(Base):
                 pasta.chmod(0o755)
 
 
+class ImportarBlocosTests(Base):
+    """importar_blocos: o acervo "Bloco N (AA-BB)/área/fotos" vai para as salas certas, sem duplicar."""
+
+    def montar(self, raiz):
+        arquivos = {
+            "Bloco 1 (58-67)/Arte/IMG_0001.jpg": png().read(),
+            "Bloco 1 (58-67)/Festividades e Formatura/CONVITE DIPLOMA 1964 1.jpeg": png(formato="JPEG").read(),
+            "Bloco 1 (58-67)/Festividades e Formatura/._CONVITE DIPLOMA 1964 1.jpeg": b"\0" * 4096,
+            "Bloco 1 (58-67)/Festividades e Formatura/30 de maio 64.pdf": pdf(2).read(),
+            "Bloco 1 (58-67)/Festividades e Formatura/DESMEMBRAR-22 Antonio.docx": b"PK docx",
+            "Bloco 1 (58-67)/Ciências/Digitalização em 28 de out. de 2026, 09_15_49-02.jpg": png().read(),
+            "Bloco 1 (58-67)/Sala de Aula/TURMA CIENTIFICO 1961.jpg": png().read(),
+            "Bloco 6 (08-17)/Esportes/IMG_9659.JPG": png().read(),
+            "Bloco 6 (08-17)/Esportes/sub/2012 Jogos internos.jpg": png().read(),
+            "Bloco 7 (18-26)/Teatro/a.jpg": png().read(),
+            "álbuns FUNDADORES/DIRETORA 1988.jpg": png().read(),
+        }
+        for nome, dados in arquivos.items():
+            caminho = Path(raiz) / "FOTOS ATUALIZADAS" / nome
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            caminho.write_bytes(dados)
+
+    def importar(self, raiz, **opcoes):
+        saida = StringIO()
+        call_command("importar_blocos", raiz, stdout=saida, **opcoes)
+        return saida.getvalue()
+
+    def fotos(self):
+        return sorted(Foto.objects.exclude(origem="").values_list("sala__numero", "ano", "legenda"))
+
+    def test_blocos_e_areas_vao_para_as_salas_com_ano_e_legenda(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.montar(tmp)
+            saida = self.importar(tmp, simular=True)
+            self.assertIn("Simulação: 8 foto(s)", saida)
+            self.assertEqual(self.fotos(), [])
+            saida = self.importar(tmp)
+            self.assertEqual(self.fotos(), [
+                (1, 1964, "30 de maio (página 1)"), (1, 1964, "30 de maio (página 2)"), (1, 1964, "Convite Diploma"),
+                (3, 1958, "Ciências"), (3, 1961, "Turma Cientifico"),
+                (4, 1958, "Arte"),
+                (5, 2008, "Esporte"), (5, 2012, "Jogos internos"),
+            ])
+            self.assertIn("8 foto(s) adicionada(s)", saida)
+            self.assertIn("Teatro/ (área não reconhecida)", saida)
+            self.assertIn("DESMEMBRAR-22 Antonio.docx (não é imagem)", saida)
+            self.assertNotIn("DIRETORA 1988", saida)  # outras pastas (álbum) ficam de fora
+            self.assertTrue(Foto.objects.filter(origem="FOTOS ATUALIZADAS/Bloco 1 (58-67)/Festividades e Formatura/30 de maio 64.pdf#p2").exists())
+            # de novo: nada duplica
+            saida = self.importar(tmp)
+            self.assertIn("0 foto(s) adicionada(s)", saida)
+            self.assertIn("8 já importada(s) antes", saida)
+            self.assertEqual(len(self.fotos()), 8)
+
+    def test_um_bloco_de_cada_vez(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.montar(tmp)
+            self.importar(tmp, bloco=[6])
+            self.assertEqual(self.fotos(), [(5, 2008, "Esporte"), (5, 2012, "Jogos internos")])
+            with self.assertRaisesMessage(CommandError, "Nenhuma pasta"):
+                self.importar(tmp, bloco=[9])
+
+    def test_area_e_ano_do_bloco(self):
+        from memorial.management.commands.importar_blocos import ano_do_bloco, area_da_pasta
+
+        self.assertEqual([ano_do_bloco(a) for a in ("58", "98", "08", "18", "1958")], [1958, 1998, 2008, 2018, 1958])
+        self.assertEqual(area_da_pasta("Artes")[0], "artes")
+        self.assertEqual(area_da_pasta("ESPORTES")[0], "esporte")
+        self.assertEqual(area_da_pasta("Festividades e Formatura")[0], "fundacao")
+        self.assertEqual(area_da_pasta("Ciencias")[0], "educadores")
+        self.assertEqual(area_da_pasta("Sala de Aula"), ("educadores", "Sala de aula"))
+        self.assertIsNone(area_da_pasta("Teatro"))
+        from memorial.management.commands.importar_blocos import ano_curto
+
+        self.assertEqual(ano_curto("MARIA IZABEL COM ALUNAS Escola normal 67.pdf", 1958, 1967), 1967)
+        self.assertEqual(ano_curto("30 de maio 64.pdf", 1958, 1967), 1964)
+        self.assertIsNone(ano_curto("DESMEMBRAR-03.jpg", 1998, 2007))  # numeração, não ano
+        self.assertIsNone(ano_curto("Turma 12 de 1990.jpg", 1958, 1967))  # 12 não cabe no bloco
+
+
 class ImportarInformativosTests(Base):
     """importar_informativos: a pasta de PDFs na aba Informativos, com ano e título pelo nome do arquivo."""
 

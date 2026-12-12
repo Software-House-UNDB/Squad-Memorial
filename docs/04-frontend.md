@@ -82,7 +82,7 @@ overlay aberto (inclusive o leitor, com o jornal e a página), e na Sala 06 a bu
 | `fonte.ts` | de onde vêm os dados: API do servidor ou o modo demonstração. As telas só usam `fonte` |
 | `Dados.tsx` | provedor da sala: cópia em `localStorage`, consulta de versão, troca segura, pré-carga de imagens |
 | `alunos.ts` | hooks da Sala 06: busca (páginas de 12 do servidor, rolagem em blocos de 240, atualização a cada ~10 s), perfil e colegas |
-| `regras.ts` | regras puras: busca sem acento, realce, períodos de 5 anos, décadas, chave da turma |
+| `regras.ts` | regras puras: busca sem acento, realce, blocos de 10 anos das fotos, décadas, chave da turma |
 | `validacao.ts` | validação do check-in no celular (as mesmas mensagens do servidor) |
 | `redes.ts` | redes sociais aceitas, leitura de link colado, formato antigo `instagram`/`facebook` |
 | `papeis.ts` | papéis do visitante (mesmos ids de `Aluno.Papel` no backend) |

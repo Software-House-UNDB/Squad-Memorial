@@ -286,3 +286,18 @@ def imagens_do_pdf(dados):
     """As páginas de um PDF de foto escaneada, cada uma como JPEG (lado maior PAGINA_LADO)."""
     for leitura, _miniatura, _w, _h in paginas_do_pdf(ContentFile(dados, name="foto.pdf")):
         yield leitura.read()
+
+
+# Nomes que não dizem o que a foto mostra: câmera, celular, scanner ("IMG_9659", "Digitalização em 28 de out…",
+# "DESMEMBRAR-03", "cont.-03"). Nesses casos a importação usa a área da pasta como legenda.
+_GENERICOS = re.compile(
+    r"^(img|dsc|dscn|dcim|pxl|mvimg|foto|fotos|image|imagem|scan|scanner|digitaliz\w*|desmembrar|whatsapp|captura|"
+    r"screenshot|sem titulo|untitled|cont|copia|copy|documento)\b",
+    re.IGNORECASE,
+)
+
+
+def legenda_generica(legenda):
+    """True se a legenda tirada do nome do arquivo não descreve a foto."""
+    letras = re.sub(r"[^A-Za-zÀ-ÿ]", "", legenda)
+    return len(letras) < 5 or bool(_GENERICOS.match(legenda.strip())) or bool(re.search(r"\d{4,}", legenda))

@@ -23,7 +23,8 @@ ela tem a aba Colegas; o campo `aba_informativos` decide se ela tem a aba Inform
 
 - **Apresentação:** texto de abertura, foto de época e atalhos para as outras abas.
 - **Linha do tempo:** 7 pontos (um marco por ponto, com ano, etiqueta, título, resumo e foto).
-- **Fotos:** as fotos da sala agrupadas em períodos de 5 anos (na Sala 06, por década, incluindo as fotos aprovadas
+- **Fotos:** as fotos da sala agrupadas em blocos de 10 anos a partir da fundação (1958–1967, 1968–1977… — os mesmos
+  blocos das pastas do acervo) (na Sala 06, por década, incluindo as fotos aprovadas
   que ex-alunos e visitantes enviaram no check-in). Toque amplia a foto.
 - **Informativos** (só na Sala 01, antes de Fotos): os jornais e revistas da escola (enviados em PDF) e o álbum de
   fundadores e diretores, juntos e por década, com o visual de Fotos. O jornal aparece pela capa; tocar abre o **leitor**:

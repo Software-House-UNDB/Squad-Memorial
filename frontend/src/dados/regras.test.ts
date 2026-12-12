@@ -33,11 +33,16 @@ describe('busca', () => {
   });
 });
 
-describe('períodos de 5 anos', () => {
+describe('blocos de 10 anos (os mesmos das pastas do acervo)', () => {
   it('agrupa a partir do ano inicial e só mostra blocos com foto', () => {
-    const p = periodosDasFotos([foto(1, 1985), foto(2, 1983), foto(3, 1958), foto(4, 2025)], 1958, 2026);
-    expect(p.map((x) => x.rotulo)).toEqual(['1958 – 1962', '1983 – 1987', '2023 – 2026']);
-    expect(p[1].fotos.map((f) => f.ano)).toEqual([1983, 1985]);
+    const p = periodosDasFotos([foto(1, 1985), foto(2, 1979), foto(3, 1958), foto(4, 2025), foto(5, 1967)], 1958, 2026);
+    expect(p.map((x) => x.rotulo)).toEqual(['1958 – 1967', '1978 – 1987', '2018 – 2026']);
+    expect(p[0].fotos.map((f) => f.ano)).toEqual([1958, 1967]);
+    expect(p[1].fotos.map((f) => f.ano)).toEqual([1979, 1985]);
+  });
+
+  it('foto anterior à fundação ganha o bloco de antes (1946 → 1938 – 1947)', () => {
+    expect(periodosDasFotos([foto(1, 1946)], 1958, 2026).map((x) => x.rotulo)).toEqual(['1938 – 1947']);
   });
 
   it('na Sala 06 agrupa por década, igual aos chips da busca', () => {

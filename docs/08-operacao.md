@@ -68,6 +68,34 @@ tar -cf - -C "C:\Users\voce\Fotos\Festival 1985" . | ssh usuario@servidor "cd /o
 - As fotos entram publicadas, na ordem do nome do arquivo. Os totens mostram na próxima atualização (até 5 min). Para
   ajustar legenda ou ano de uma foto, use o painel (Cadastros › Fotos).
 
+## Importar o acervo por blocos (Bloco N (AA-BB) / área)
+
+O acervo vem do Drive numa pasta com os blocos de 10 anos e, dentro de cada um, as áreas. `importar_blocos` lê a pasta
+inteira e põe cada foto na sala do tema:
+
+| Pasta de área | Sala |
+|---|---|
+| Arte / Artes | 04 · Artes |
+| Esporte / Esportes | 05 · Esportes |
+| Festividades e Formatura (solenidades) | 01 · Fundação |
+| Ciências, Sala de Aula | 03 · Educadores |
+
+- **Ano:** o do nome do arquivo (`1996 cont.-03.jpg` → 1996; `30 de maio 64.pdf` no Bloco 1 → 1964, porque 64 cabe no
+  bloco); sem ano no nome, o primeiro ano do bloco (Bloco 1 (58-67) → 1958). A aba Fotos agrupa nos mesmos blocos de
+  10 anos, então a foto fica no bloco certo; o ano exato se ajusta depois no painel.
+- **Legenda:** a do nome quando ele descreve a foto; nomes de câmera e scanner ("IMG_9659", "Digitalização em 28 de
+  out…", "DESMEMBRAR-03") ficam com o nome da área ("Esporte", "Sala de aula"…).
+- PDF vira uma foto por página; `.docx`, `._` do macOS e outras pastas (ex.: "álbuns FUNDADORES") ficam de fora.
+- **Pode rodar de novo:** cada foto guarda o caminho de origem e o que já entrou é pulado. Dá para ir um bloco por vez
+  com `--bloco 1`.
+
+```bat
+scp -r "C:\Users\voce\Downloads\FOTOS ATUALIZADAS" usuario@servidor:/tmp/acervo
+ssh usuario@servidor "cd /opt/composers/memorial && docker compose -f docker-compose.prod.yml cp /tmp/acervo backend:/tmp/acervo && docker compose -f docker-compose.prod.yml exec -T -u root backend chmod -R a+rX /tmp/acervo && docker compose -f docker-compose.prod.yml exec -T backend python manage.py importar_blocos /tmp/acervo --simular"
+```
+
+Sem `--simular` para importar; no fim, apague `/tmp/acervo` no container e no servidor.
+
 ## Adicionar jornais e revistas em PDF (aba Informativos)
 
 O comando `importar_informativos` põe uma pasta de PDFs na aba Informativos da Sala 01. O **ano e o título saem do nome

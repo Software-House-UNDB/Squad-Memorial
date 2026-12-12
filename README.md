@@ -155,7 +155,7 @@ nem ex-alunos.
 | **Apresentações** | título, texto (parágrafos separados por linha em branco), foto de época, legenda e ícone; uma por sala |
 | **Décadas** | os pontos da linha do tempo: **rótulo** (o ano em destaque, ex.: `1958`), **período** (a etiqueta curta, ex.: `Pequeno Polegar`), título, resumo, ícone e foto. **Acontecimentos** são opcionais: a lista só aparece no painel do ponto quando há algum |
 | **Informativos (PDF)** | jornal ou revista em PDF (até 120 páginas): título, ano (define a década), descrição; ao salvar, gera a capa e as imagens das páginas (aparecem na própria página do cadastro). Só em sala com a aba Informativos |
-| **Fotos** | imagem, ano (define o período de 5 anos; na Ópera, a década), **aba** (Fotos, Informativos ou Ópera), legenda (até 140), crédito, texto alternativo. Fotos da Ópera aparecem só na aba exclusiva Ópera, por década, com acabamento de palco; as de Informativos só na aba Informativos da Sala 01, por década |
+| **Fotos** | imagem, ano (define o bloco de 10 anos, 1958–1967, 1968–1977…; na Ópera, a década), **aba** (Fotos, Informativos ou Ópera), legenda (até 140), crédito, texto alternativo. Fotos da Ópera aparecem só na aba exclusiva Ópera, por década, com acabamento de palco; as de Informativos só na aba Informativos da Sala 01, por década |
 | **Vídeos** | arquivo, capa (automática se vazia), tipo, **destaque** (um por sala), legenda WebVTT opcional |
 | **Ex-alunos** | filtros por status e ano; ações **Aprovar** e **Ocultar**; o e-mail só aparece aqui |
 | **Fotos de ex-alunos** | chegam pelo check-in como *pendentes*; aprove ou recuse em lote |
