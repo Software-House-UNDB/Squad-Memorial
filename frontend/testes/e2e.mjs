@@ -153,32 +153,36 @@ for (const [w, h] of TELAS) {
     const ateMostrar = (texto) =>
       p.waitForFunction((t) => document.querySelector('.tt-galeria__cont')?.textContent.includes(t), texto, { timeout: 3000 }).catch(() => {});
     confere((await cont.innerText()).includes('mostrando 1 a 8'), `início: ${await cont.innerText()}`);
-    confere((await p.locator('.tt-galeria__grade .m-pol').count()) === 11, 'a grade deveria ter o período inteiro (11 fotos)');
+    // o bloco inteiro está na grade (o total vem do próprio contador: "21 fotos · mostrando 1 a 8")
+    const total = Number.parseInt(await cont.innerText(), 10);
+    confere(total > 8 && (await p.locator('.tt-galeria__grade .m-pol').count()) === total, `a grade deveria ter o bloco inteiro: ${await cont.innerText()}`);
     const rola = await grade.evaluate((g) => g.scrollHeight > g.clientHeight + 1);
     confere(rola, 'a grade não tem o que rolar');
+    const saiuDoTopo = () =>
+      p.waitForFunction(() => !document.querySelector('.tt-galeria__cont')?.textContent.includes('mostrando 1 a'), null, { timeout: 3000 }).catch(() => {});
     // roda do mouse
     await grade.hover();
     await p.mouse.wheel(0, 600);
-    await ateMostrar('a 11');
-    confere((await cont.innerText()).includes('a 11'), `depois da roda: ${await cont.innerText()}`);
+    await saiuDoTopo();
+    confere(!(await cont.innerText()).includes('mostrando 1 a'), `depois da roda: ${await cont.innerText()}`);
     // seta para cima volta ao topo; a de baixo desce de novo
     await p.getByRole('button', { name: 'Fotos anteriores' }).click();
     await ateMostrar('mostrando 1 a');
     confere((await cont.innerText()).includes('mostrando 1 a 8'), `seta para cima: ${await cont.innerText()}`);
     await p.getByRole('button', { name: 'Mais fotos' }).click();
-    await ateMostrar('a 11');
-    confere((await cont.innerText()).includes('a 11'), `seta para baixo: ${await cont.innerText()}`);
-    await p.locator('.tt-per__lista button', { hasText: '1983 – 1987' }).click();
-    confere((await p.locator('.tt-galeria__cab h2').innerText()) === '1983 – 1987', 'período não mudou');
+    await saiuDoTopo();
+    confere(!(await cont.innerText()).includes('mostrando 1 a'), `seta para baixo: ${await cont.innerText()}`);
+    await p.locator('.tt-per__lista button', { hasText: '1978 – 1987' }).click();
+    confere((await p.locator('.tt-galeria__cab h2').innerText()) === '1978 – 1987', 'bloco não mudou');
     confere((await grade.evaluate((g) => g.scrollTop)) === 0, 'período novo deveria começar do topo');
   });
 
   await verificar('foto ampliada com setas', async () => {
     await p.locator('.m-pol').nth(7).click();
     const leg = p.locator('.m-ov__leg small');
-    confere((await leg.innerText()).includes('FOTO 8 DE 12'), await leg.innerText());
+    confere(/FOTO 8 DE \d+/.test(await leg.innerText()), await leg.innerText());
     await p.getByRole('button', { name: 'Próxima foto' }).click();
-    confere((await leg.innerText()).includes('FOTO 9 DE 12'), await leg.innerText());
+    confere(/FOTO 9 DE \d+/.test(await leg.innerText()), await leg.innerText());
     await foto('foto-ampliada');
     await p.getByRole('button', { name: 'Fechar' }).click();
     await p
@@ -258,10 +262,10 @@ for (const [w, h] of TELAS) {
     await p.locator('.m-ov__fechar').click();
     await p.locator('.m-ov').waitFor({ state: 'detached' });
     await p.screenshot({ path: `${CAPTURAS}${w}-informativos.png` });
-    // o álbum não aparece em Fotos (que continua em 5 anos)
+    // o álbum não aparece em Fotos (que continua em blocos de 10 anos)
     await p.getByRole('tab', { name: 'Fotos', exact: true }).click();
     await p.locator('.tt-galeria[aria-label^="Fotos de"]').waitFor();
-    confere((await p.locator('.tt-per__rot').innerText()) === 'PERÍODOS DE 5 ANOS', 'Fotos continua em 5 anos');
+    confere((await p.locator('.tt-per__rot').innerText()) === 'BLOCOS DE 10 ANOS', 'Fotos continua em blocos de 10 anos');
     const api = await p.evaluate(async () => (await (await fetch('/api/memorial/sala/1/')).json()));
     confere(!api.fotos.some((f) => /fundadores na inauguração/.test(f.legenda)) && api.informativos.length === 8, 'álbum separado de Fotos');
   });
@@ -362,7 +366,7 @@ for (const [w, h] of TELAS) {
     // as fotos da Ópera não aparecem em Fotos
     await p.getByRole('tab', { name: 'Fotos', exact: true }).click();
     await p.locator('.tt-fotos:not(.tt-fotos--opera)').waitFor();
-    confere((await p.locator('.tt-per__rot').innerText()) === 'PERÍODOS DE 5 ANOS', 'Fotos continua em 5 anos');
+    confere((await p.locator('.tt-per__rot').innerText()) === 'BLOCOS DE 10 ANOS', 'Fotos continua em blocos de 10 anos');
     const api = await p.evaluate(async () => (await (await fetch('/api/memorial/sala/4/')).json()));
     confere(!api.fotos.some((f) => /Guarani/.test(f.legenda)) && api.opera.length > 0, 'Ópera separada de Fotos');
   });

@@ -1,5 +1,5 @@
 /**
- * Aba Fotos: à esquerda (em cima, no retrato) os períodos de 5 anos, só os que têm foto, calculados pelo ano
+ * Aba Fotos: à esquerda (em cima, no retrato) os blocos de 10 anos, só os que têm foto, calculados pelo ano
  * de cada foto; à direita o período inteiro numa grade de polaroides que rola na vertical (dedo, mouse ou
  * roda). Cabem 4 × 2 na tela deitada e 2 × 4 em pé; as setas avançam uma tela de cada vez.
  *
@@ -85,7 +85,7 @@ export function Fotos({
   vazio = 'Esta sala ainda não tem fotos.',
 }: Props) {
   const opera = variante === 'opera';
-  const nomePeriodos = porDecada || opera ? 'Décadas' : 'Períodos de 5 anos';
+  const nomePeriodos = porDecada || opera ? 'Décadas' : 'Blocos de 10 anos';
   const lista = useRef<HTMLDivElement>(null);
   const grade = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Medidas>({ colunas: 4, linhas: 2, passo: 0 });

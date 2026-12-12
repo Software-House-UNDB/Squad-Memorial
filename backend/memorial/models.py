@@ -284,11 +284,13 @@ class Foto(ItemSala):
     altura = models.PositiveIntegerField(null=True, blank=True, editable=False)
     ano = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(ANO_MINIMO)],
-        help_text="Define o período em que a foto aparece: de 5 anos em Fotos, a década em Ópera.",
+        help_text="Define o bloco em que a foto aparece: de 10 anos em Fotos (1958–1967…), a década em Ópera.",
     )
     legenda = models.CharField(max_length=140, help_text="O que e quem aparece. Até 140 caracteres.")
     credito = models.CharField("crédito / fonte", max_length=160, blank=True)
     alt = models.CharField("texto alternativo", max_length=250, blank=True, help_text="Para leitor de tela. Vazio = legenda.")
+    # Caminho do arquivo no acervo, gravado pela importação em lote: rodar de novo pula o que já entrou.
+    origem = models.CharField(max_length=400, blank=True, default="", editable=False, db_index=True)
 
     class Meta:
         ordering = ["sala", "ano", "ordem", "id"]
@@ -674,7 +676,7 @@ class ConfiguracaoMemorial(Timestamped):
 
     nome = models.CharField(max_length=120, default="Memorial Dom Bosco Maria Izabel Rodrigues")
     ano_inicial = models.PositiveSmallIntegerField(
-        default=1958, help_text="Início dos períodos de 5 anos das fotos e do seletor de ano do check-in.",
+        default=1958, help_text="Início dos blocos de 10 anos das fotos e do seletor de ano do check-in.",
     )
     segundos_inatividade = models.PositiveIntegerField(
         "aviso de inatividade após (s)", default=90, help_text='Sem toque por esse tempo, aparece "Ainda está aí?".',
